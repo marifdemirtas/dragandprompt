@@ -104,10 +104,12 @@ Do not include backticks or code blocks in the response.`;
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "api-key": apiKey
+          // "api-key": apiKey
         },
         body: JSON.stringify({
-          model: "gpt-4",
+          model: "qwen3.5",
+          stream: false,
+          think: false,
           messages: [{ role: "user", content: prompt }],
           temperature: 0.7
         })
@@ -116,7 +118,7 @@ Do not include backticks or code blocks in the response.`;
       if (!response.ok) throw new Error('API request failed');
       
       const data = await response.json();
-      const suggestedPreamble = data.choices[0].message.content.trim();
+      const suggestedPreamble = data.message.content.trim();
       
       setEditedTest(prev => ({
         ...prev,
@@ -196,11 +198,13 @@ Return only the JSON object, no additional text or formatting.`;
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "api-key": apiKey
+          // "api-key": apiKey
         },
         body: JSON.stringify({
-          model: "gpt-4",
-          messages: [{ role: "user", content: prompt }],
+          model: "qwen3.5",
+          stream: false,
+          think: false,
+          messages: [{ role: "user", content: prompt}],
           temperature: 0.7
         })
       });
@@ -208,7 +212,7 @@ Return only the JSON object, no additional text or formatting.`;
       if (!response.ok) throw new Error('API request failed');
       
       const data = await response.json();
-      const suggestedQuestion = JSON.parse(data.choices[0].message.content.trim());
+      const suggestedQuestion = JSON.parse(data.message.content.trim());
       
       setNewQuestion(suggestedQuestion);
     } catch (error) {

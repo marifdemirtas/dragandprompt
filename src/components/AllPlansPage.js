@@ -31,7 +31,8 @@ const AllPlansPage = ({
   onDeletePlan,
   groupTags = {},
   onEditTag,
-  onCreateGroup
+  onCreateGroup,
+  onAddPlan
 }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [editGroupModalOpen, setEditGroupModalOpen] = useState(false);
@@ -131,14 +132,26 @@ const AllPlansPage = ({
               All Plans
             </Typography>
           </Box>
-          <TextField
-            label="Search plans"
-            variant="outlined"
-            size="small"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            sx={{ width: 300 }}
-          />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <TextField
+              label="Search plans"
+              variant="outlined"
+              size="small"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              sx={{ width: 300 }}
+            />
+            {onAddPlan && (
+              <Button
+                variant="contained"
+                color="primary"
+                startIcon={<AddIcon />}
+                onClick={onAddPlan}
+              >
+                Add Plan
+              </Button>
+            )}
+          </Box>
         </Box>
 
         {/* Group Tabs Section */}

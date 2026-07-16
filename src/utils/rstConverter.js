@@ -525,10 +525,12 @@ Your output should be a JSON object with these fields:
 Make sure all the replacements and context are cohesive and make sense together.`;
 
     const requestBody = {
-      model: "gpt-4",
+      model: "qwen3.5",
+      stream: false,
+      think: false,
       messages: [{
         role: "user",
-        content: prompt
+                  content: prompt
       }],
       temperature: 0.7
     };
@@ -537,7 +539,7 @@ Make sure all the replacements and context are cohesive and make sense together.
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "api-key": apiKey
+        // "api-key": apiKey
       },
       body: JSON.stringify(requestBody)
     });
@@ -547,7 +549,7 @@ Make sure all the replacements and context are cohesive and make sense together.
     }
 
     const data = await response.json();
-    const contextJson = data.choices?.[0]?.message?.content?.trim();
+    const contextJson = data.message.content.trim();
     
     // Extract JSON from the response
     const { jsonText, warnings } = extractJsonFromResponse(contextJson);

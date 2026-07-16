@@ -25,9 +25,12 @@ Object.defineProperty(window, 'localStorage', { value: localStorageMock });
 const mockPrompt = jest.fn();
 window.prompt = mockPrompt;
 
-// Mock the RST converter utility functions
+// Mock the converter utility functions
+jest.mock('./utils/plConverter', () => ({
+  exportPL: jest.fn().mockResolvedValue({}),
+}));
+
 jest.mock('./utils/rstConverter', () => ({
-  exportRST: jest.fn().mockResolvedValue({}),
   generateContextualExamples: jest.fn(),
   generateContextualExample: jest.fn(),
   generateGroupRST: jest.fn(),

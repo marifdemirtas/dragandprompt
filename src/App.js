@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import UploadFile from "./components/UploadFile";
 import PlanCards from "./components/PlanCards";
 import EditPlanModal from "./components/EditPlanModal";
+import AddPlanModal from "./components/AddPlanModal";
 import RSTPreviewDialog from "./components/RSTPreviewDialog";
 import GenerateExamplesModal from "./components/GenerateExamplesModal";
 import AllPlansPage from "./components/AllPlansPage";
@@ -21,7 +22,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import LabelIcon from '@mui/icons-material/Label';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 import LLMKeyModal from "./components/LLMKeyModal";
-import { exportRST, generateContextualExamples, generateContextualExample, generateGroupRST } from './utils/rstConverter';
+import { exportPL } from './utils/plConverter';
+import { generateContextualExamples, generateContextualExample, generateGroupRST } from './utils/rstConverter';
 import TestPageModal from "./components/TestPageModal";
 import ViewListIcon from '@mui/icons-material/ViewList';
 import examplePlans from './data/plans-sql.json';
@@ -57,7 +59,7 @@ function App() {
       return savedKey;
     } else {
       // Set a default key if none exists
-      const defaultKey = "9b7XCgAKKWBNvk0mo4hjGAVyjsRAgvZgNeZyS7AwHZzjb2LIiD3oJQQJ99AJACHrzpqXJ3w3AAABACOGgOO6|https://north-by-northwest.openai.azure.com/openai/deployments/gpt-4o/chat/completions?api-version=2024-08-01-preview"; // Replace with your actual default key
+      const defaultKey = ".|http://localhost:11434/api/chat"; // Replace with your actual default key
       localStorage.setItem(LLM_KEY_STORAGE, defaultKey);
       return defaultKey;
     }
@@ -76,6 +78,7 @@ function App() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [generateModalOpen, setGenerateModalOpen] = useState(false);
   const [previewGroup, setPreviewGroup] = useState(null);
+  const [addPlanModalOpen, setAddPlanModalOpen] = useState(false);
   const [showAllPlansPage, setShowAllPlansPage] = useState(false);
   const [dataMenuAnchor, setDataMenuAnchor] = useState(null);
   const [editMenuAnchor, setEditMenuAnchor] = useState(null);
@@ -220,8 +223,8 @@ function App() {
     URL.revokeObjectURL(url);
   };
 
-  const handleExportRST = () => {
-    exportRST(plans, llmKey, cachedExamples);
+  const handleExportPL = () => {
+    exportPL(plans, llmKey, cachedExamples);
   };
 
   const handleEditPlan = (id) => {
@@ -287,6 +290,51 @@ function App() {
         setGroups(prev => [...prev, "Tests"]);
       }
     }
+  };
+
+  const handleCreatePlan = (newPlan) => {
+    const targetGroup = newPlan.group?.trim() || "Ungrouped";
+    const nextId = plans.reduce((maxId, plan) => {
+      const numericId = Number(plan.id);
+      return Number.isNaN(numericId) ? maxId : Math.max(maxId, numericId);
+    }, -1) + 1;
+
+    const maxOrder = plans.reduce((max, plan) => {
+      const association = plan.groupAssociations?.find((assoc) => assoc.group === targetGroup);
+      return association && Number(association.order) > max ? Number(association.order) : max;
+    }, -1);
+
+    const planToAdd = {
+      ...newPlan,
+      id: nextId,
+      isTest: false,
+      group: targetGroup,
+      order: maxOrder + 1,
+      groupAssociations: [
+        {
+          group: targetGroup,
+          order: maxOrder + 1,
+        },
+      ],
+      code_template: newPlan.code_template || {
+        lines: [],
+        changeable_areas: {},
+        changeable_areas_annotations: {},
+        changeable_areas_colors: {},
+      },
+      plan_metadata: newPlan.plan_metadata || {
+        description: "",
+        usage: "",
+        instruction: "",
+      },
+      questions: newPlan.questions || [],
+    };
+
+    setPlans((prev) => [...prev, planToAdd]);
+    setGroups((prev) => (prev.includes(targetGroup) ? prev : [...prev, targetGroup]));
+
+    const nextGroups = allGroups.includes(targetGroup) ? allGroups : [...allGroups, targetGroup];
+    setActiveGroup(nextGroups.indexOf(targetGroup));
   };
 
   const handleDragOver = (event, group) => {
@@ -576,28 +624,28 @@ function App() {
                 closeDataMenu();
               }}>
                 <UploadIcon sx={{ mr: 1 }} />
-                Upload JSON
+                Upload plans.json
               </MenuItem>
               <MenuItem onClick={() => {
                 handleLoadExamplePlans();
                 closeDataMenu();
               }}>
                 <UploadIcon sx={{ mr: 1 }} />
-                Load Example Plans
+                Load Default Plans
               </MenuItem>
               <MenuItem onClick={() => {
                 handleExport();
                 closeDataMenu();
               }} disabled={!plans.length}>
                 <DownloadIcon sx={{ mr: 1 }} />
-                Export JSON
+                Export plans.json
               </MenuItem>
               <MenuItem onClick={() => {
-                handleExportRST(plans, llmKey, cachedExamples);
+                handleExportPL(plans, llmKey, cachedExamples);
                 closeDataMenu();
               }} disabled={!plans.length}>
                 <DownloadIcon sx={{ mr: 1 }} />
-                Export RST
+                Export PrairieLearn
               </MenuItem>
             </Menu>
             
@@ -638,15 +686,15 @@ function App() {
                 Set LLM Key
               </MenuItem>
             </Menu>
-
-            <Button
+{/* TODO hide Add Test button */}
+            {/* <Button
               variant="contained"
               color="success"
               startIcon={<AddIcon />}
               onClick={handleCreateTestPage}
             >
               Add Test
-            </Button>
+            </Button> */}
             <Button
               variant="contained"
               color="info"
@@ -661,7 +709,7 @@ function App() {
               }}
               disabled={!plans.length}
             >
-              Full Examples
+              See Outline
             </Button>
             {/* <Button
               variant="contained"
@@ -693,6 +741,7 @@ function App() {
           groupTags={groupTags}
           onEditTag={handleStartEditTag}
           onCreateGroup={handleCreateGroup}
+          onAddPlan={() => setAddPlanModalOpen(true)}
         />
       )}
 
@@ -923,6 +972,14 @@ function App() {
           onClose={() => setSelectedPlan(null)}
         />
       )}
+
+      <AddPlanModal
+        open={addPlanModalOpen}
+        onClose={() => setAddPlanModalOpen(false)}
+        onSave={handleCreatePlan}
+        availableGroups={allGroups}
+        defaultGroup={allGroups[activeGroup] || allGroups[0] || "Ungrouped"}
+      />
 
       {selectedTest && (
         <TestPageModal

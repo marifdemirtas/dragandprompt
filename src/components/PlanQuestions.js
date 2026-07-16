@@ -419,7 +419,9 @@ In your question, situate this plan in a particular context.`;
       interactionLog.prompt = prompt;
       
       const requestBody = {
-        model: "gpt-4",
+        model: "qwen3.5",
+        stream: false,
+        think: false,
         messages: [{
           role: "user",
           content: prompt
@@ -431,10 +433,6 @@ In your question, situate this plan in a particular context.`;
 
       const response = await fetch(targetUri, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "api-key": apiKey
-        },
         body: JSON.stringify(requestBody)
       });
 
@@ -443,8 +441,7 @@ In your question, situate this plan in a particular context.`;
       }
 
       const data = await response.json();
-      const suggestionText = data.choices?.[0]?.message?.content?.trim();
-      
+      const suggestionText = data.message?.content?.trim();
       interactionLog.rawResponse = {
         ...data,
         parsedContent: suggestionText  // Add the raw content for logging

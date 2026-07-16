@@ -21,9 +21,12 @@ const localStorageMock = (() => {
 
 Object.defineProperty(window, 'localStorage', { value: localStorageMock });
 
-// Mock the RST converter utility functions
+// Mock the converter utility functions
+jest.mock('./utils/plConverter', () => ({
+  exportPL: jest.fn().mockResolvedValue({}),
+}));
+
 jest.mock('./utils/rstConverter', () => ({
-  exportRST: jest.fn().mockResolvedValue({}),
   generateContextualExamples: jest.fn(),
   generateContextualExample: jest.fn(),
   generateGroupRST: jest.fn(),
@@ -41,12 +44,12 @@ describe('App Component', () => {
     
     expect(screen.getByText(/Upload JSON/i)).toBeInTheDocument();
     expect(screen.getByText(/Export JSON/i)).toBeInTheDocument();
-    expect(screen.getByText(/Export RST/i)).toBeInTheDocument();
+    expect(screen.getByText(/Export PrairieLearn/i)).toBeInTheDocument();
     expect(screen.getByText(/Add Test/i)).toBeInTheDocument();
     
     // Export buttons should be disabled when no plans exist
     expect(screen.getByText(/Export JSON/i).closest('button')).toBeDisabled();
-    expect(screen.getByText(/Export RST/i).closest('button')).toBeDisabled();
+    expect(screen.getByText(/Export PrairieLearn/i).closest('button')).toBeDisabled();
   });
 
   test('displays plans from localStorage on initial load', () => {
