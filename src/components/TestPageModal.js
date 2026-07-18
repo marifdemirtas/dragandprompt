@@ -22,6 +22,7 @@ import ShortTextIcon from '@mui/icons-material/ShortText';
 import ReorderIcon from '@mui/icons-material/Reorder';
 import TouchAppIcon from '@mui/icons-material/TouchApp';
 import CodeIcon from '@mui/icons-material/Code';
+import TerminalIcon from '@mui/icons-material/Terminal';
 import { Editor } from "@monaco-editor/react";
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import TipsAndUpdatesIcon from '@mui/icons-material/TipsAndUpdates';
@@ -43,6 +44,7 @@ const TestPageModal = ({ test, onSave, onClose }) => {
     "Parsons Problem": <ReorderIcon />,
     "Clickable Areas": <TouchAppIcon />,
     "Active Code": <CodeIcon />,
+    "Open-Ended Code": <TerminalIcon />,
   };
 
   const handleSave = () => {
@@ -190,6 +192,13 @@ For Active Code:
   "initialCode": "starter code",
   "solutionCode": "solution code",
   "testCases": "input1 -> output1\ninput2 -> output2"
+}
+
+For Open-Ended Code (an open-ended coding task without a single correct answer; testCases are optional and may be an empty string):
+{
+  "stem": "task description",
+  "initialCode": "starter code",
+  "testCases": ""
 }
 
 Return only the JSON object, no additional text or formatting.`;
@@ -548,6 +557,52 @@ Return only the JSON object, no additional text or formatting.`;
                 setNewQuestion((prev) => ({ ...prev, testCases: e.target.value }))
               }
               helperText="Enter test cases in format: input -> expected_output"
+            />
+          </Box>
+        );
+
+      case "Open-Ended Code":
+        return (
+          <Box sx={{ p: 2 }}>
+            <TextField
+              label="Task Description"
+              fullWidth
+              margin="normal"
+              multiline
+              rows={3}
+              value={newQuestion.stem || ''}
+              helperText="Describe the open-ended coding task the student should solve"
+              onChange={(e) =>
+                setNewQuestion((prev) => ({ ...prev, stem: e.target.value }))
+              }
+            />
+            <Typography variant="subtitle2" sx={{ mt: 2, mb: 1 }}>
+              Starter Code (Optional):
+            </Typography>
+            <Editor
+              height="200px"
+              defaultLanguage="python"
+              value={newQuestion.initialCode || ''}
+              onChange={(value) =>
+                setNewQuestion((prev) => ({ ...prev, initialCode: value }))
+              }
+              options={{
+                minimap: { enabled: false },
+                scrollBeyondLastLine: false,
+                fontSize: 14,
+              }}
+            />
+            <TextField
+              label="Test Cases (Optional, one per line)"
+              fullWidth
+              margin="normal"
+              multiline
+              rows={3}
+              value={newQuestion.testCases || ''}
+              onChange={(e) =>
+                setNewQuestion((prev) => ({ ...prev, testCases: e.target.value }))
+              }
+              helperText="Format: call -> expected_output. Leave empty for a fully open-ended task: students can still run their code, and the submission is left for manual review."
             />
           </Box>
         );

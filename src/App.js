@@ -686,15 +686,14 @@ function App() {
                 Set LLM Key
               </MenuItem>
             </Menu>
-{/* TODO hide Add Test button */}
-            {/* <Button
+            <Button
               variant="contained"
               color="success"
               startIcon={<AddIcon />}
               onClick={handleCreateTestPage}
             >
               Add Test
-            </Button> */}
+            </Button>
             <Button
               variant="contained"
               color="info"

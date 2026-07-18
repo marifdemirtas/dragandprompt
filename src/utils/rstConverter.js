@@ -587,12 +587,15 @@ const LoadingBackdrop = ({ message }) => {
 // Add root reference
 let loadingRoot = null;
 
-// Update loading management functions
+// Reuse a single root across showLoading calls: creating a new root per call
+// orphans the previous one, leaving a backdrop that hideLoading can't remove.
 const showLoading = (message) => {
-  const loadingDiv = document.createElement('div');
-  loadingDiv.id = 'rst-export-loading';
-  document.body.appendChild(loadingDiv);
-  loadingRoot = createRoot(loadingDiv);
+  if (!loadingRoot) {
+    const loadingDiv = document.createElement('div');
+    loadingDiv.id = 'rst-export-loading';
+    document.body.appendChild(loadingDiv);
+    loadingRoot = createRoot(loadingDiv);
+  }
   loadingRoot.render(<LoadingBackdrop message={message} />);
 };
 
@@ -600,11 +603,8 @@ const hideLoading = () => {
   if (loadingRoot) {
     loadingRoot.unmount();
     loadingRoot = null;
-    const loadingDiv = document.getElementById('rst-export-loading');
-    if (loadingDiv) {
-      loadingDiv.remove();
-    }
   }
+  document.querySelectorAll('#rst-export-loading').forEach((el) => el.remove());
 };
 
 // Add function to generate contextual examples for all groups
