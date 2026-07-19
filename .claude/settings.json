@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx jest *)",
+      "Bash(npx react-scripts *)",
+      "Bash(perl -pi -e \"s{'questions/\\(add_numbers|pick_one|delete_rows|order_it\\)}{\\\\`\\\\${Q}/\\\\$1}g; s{\\\\`\\(\\\\\\\\\\\\$\\\\{Q\\\\}/[a-z_0-9]+\\)\\(_q1[/']?\\)}{\\\\`\\\\$1\\\\$2}g\" src/utils/plConverter.test.js)",
+      "Bash(PL_DUMP_DIR=/private/tmp/claude-501/-Users-mehmetarifdemirtas-Documents-gara-dragprompt-release/2f430f03-4770-48b0-a554-fe7a119667bb/scratchpad/pl-out CI=true npx react-scripts test --watchAll=false src/utils/plConverter.dump.test.js)",
+      "Bash(git -C /Users/mehmetarifdemirtas/Documents/gara/dragprompt-release status --short)"
+    ]
+  }
+}

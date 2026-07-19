@@ -1,4 +1,4 @@
-import { exportRST, generateActiveCode } from './rstConverter';
+import { exportRST, generateActiveCode, generateFillInTheBlank, generateClickableAreas } from './rstConverter';
 
 // Mock fetch for API calls
 global.fetch = jest.fn(() =>
@@ -38,9 +38,9 @@ describe('RST Converter Utilities', () => {
       expect(result).toContain('self.assertEqual(add(2, 3), 5, \'Test 1\')');
       expect(result).toContain('self.assertEqual(add(-1, 1), 0, \'Test 2\')');
       
-      // Check solution
+      // Check solution (each solution line is indented 6 spaces inside the directive)
       expect(result).toContain('.. solution::');
-      expect(result).toContain('def add(a, b):\n      return a + b');
+      expect(result).toContain('def add(a, b):\n          return a + b');
     });
 
     test('generates activecode without tests when no test cases provided', () => {
@@ -57,6 +57,39 @@ describe('RST Converter Utilities', () => {
       expect(result).not.toContain(':autograde: unittest');
       expect(result).not.toContain('TestCaseGui');
       expect(result).toContain('print("Hello, world!")');
+    });
+  });
+
+  describe('code-template guards', () => {
+    const plan = {
+      code_template: {
+        lines: ['SELECT @@column@@', 'FROM table'],
+        changeable_areas: { column: ['name', 'id'] },
+      },
+    };
+    const testPage = { isTest: true }; // no code_template
+
+    test('generateFillInTheBlank works with a plan code template', () => {
+      const result = generateFillInTheBlank('q1', { stem: 'Fill it', area: 'column' }, plan);
+      expect(result).toContain('.. fillintheblank:: q1');
+      expect(result).toContain('Fill it');
+    });
+
+    test('generateFillInTheBlank skips with a comment when there is no code template', () => {
+      const result = generateFillInTheBlank('q1', { stem: 'Fill it', area: 'column' }, testPage);
+      expect(result).toContain('.. Skipped q1');
+      expect(result).not.toContain('.. fillintheblank::');
+    });
+
+    test('generateClickableAreas works with a plan code template', () => {
+      const result = generateClickableAreas('q2', { stem: 'Click it', areas: ['column'] }, plan);
+      expect(result).toContain('.. clickablearea:: q2');
+    });
+
+    test('generateClickableAreas skips with a comment when there is no code template', () => {
+      const result = generateClickableAreas('q2', { stem: 'Click it', areas: ['column'] }, testPage);
+      expect(result).toContain('.. Skipped q2');
+      expect(result).not.toContain('.. clickablearea::');
     });
   });
 

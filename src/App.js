@@ -6,7 +6,7 @@ import AddPlanModal from "./components/AddPlanModal";
 import RSTPreviewDialog from "./components/RSTPreviewDialog";
 import GenerateExamplesModal from "./components/GenerateExamplesModal";
 import AllPlansPage from "./components/AllPlansPage";
-import { Button, Tabs, Tab, Box, Grid, Paper, IconButton, Typography, Menu, MenuItem, TextField, Tooltip } from "@mui/material";
+import { Button, Tabs, Tab, Box, Paper, IconButton, Typography, Menu, MenuItem, Tooltip } from "@mui/material";
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import UndoIcon from '@mui/icons-material/Undo';
@@ -19,12 +19,12 @@ import PreviewIcon from '@mui/icons-material/Preview';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import StorageIcon from '@mui/icons-material/Storage';
 import EditIcon from '@mui/icons-material/Edit';
-import LabelIcon from '@mui/icons-material/Label';
-import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 import LLMKeyModal from "./components/LLMKeyModal";
 import { exportPL } from './utils/plConverter';
 import { generateContextualExamples, generateContextualExample, generateGroupRST } from './utils/rstConverter';
+import { displayGroupName } from './utils/groupName';
 import TestPageModal from "./components/TestPageModal";
+import NameDialog from "./components/NameDialog";
 import ViewListIcon from '@mui/icons-material/ViewList';
 import examplePlans from './data/plans-sql.json';
 
@@ -32,6 +32,24 @@ const STORAGE_KEY = 'programming-plans-autosave';
 const LLM_KEY_STORAGE = 'llm-api-key';
 const CACHED_EXAMPLES_STORAGE = 'cached-examples';
 const GROUP_TAGS_STORAGE = 'group-tags';
+
+const renameGroupInPlans = (plans, oldName, newName) =>
+  plans.map((plan) => {
+    const inLegacy = plan.group === oldName;
+    const inAssociations = plan.groupAssociations?.some((a) => a.group === oldName);
+    if (!inLegacy && !inAssociations) return plan;
+    return {
+      ...plan,
+      ...(inLegacy ? { group: newName } : {}),
+      ...(inAssociations
+        ? {
+            groupAssociations: plan.groupAssociations.map((a) =>
+              a.group === oldName ? { ...a, group: newName } : a
+            ),
+          }
+        : {}),
+    };
+  });
 
 function App() {
   const [plans, setPlans] = useState(() => {
@@ -53,6 +71,7 @@ function App() {
   const [history, setHistory] = useState([]);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
+  const [snackbarSeverity, setSnackbarSeverity] = useState('info');
   const [llmKey, setLlmKey] = useState(() => {
     const savedKey = localStorage.getItem(LLM_KEY_STORAGE);
     if (savedKey) {
@@ -69,33 +88,33 @@ function App() {
     const savedExamples = localStorage.getItem(CACHED_EXAMPLES_STORAGE);
     return savedExamples ? JSON.parse(savedExamples) : {};
   });
-  const [groupTags, setGroupTags] = useState(() => {
-    const savedTags = localStorage.getItem(GROUP_TAGS_STORAGE);
-    return savedTags ? JSON.parse(savedTags) : {};
-  });
-  const [editingTag, setEditingTag] = useState(null);
-  const [tagValue, setTagValue] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [generateModalOpen, setGenerateModalOpen] = useState(false);
   const [previewGroup, setPreviewGroup] = useState(null);
   const [addPlanModalOpen, setAddPlanModalOpen] = useState(false);
+  // { mode: 'add-test' | 'add-group' | 'rename-group', group? }
+  const [nameDialog, setNameDialog] = useState(null);
   const [showAllPlansPage, setShowAllPlansPage] = useState(false);
   const [dataMenuAnchor, setDataMenuAnchor] = useState(null);
   const [editMenuAnchor, setEditMenuAnchor] = useState(null);
 
+  const showSnackbar = (message, severity = 'info') => {
+    setSnackbarMessage(message);
+    setSnackbarSeverity(severity);
+    setSnackbarOpen(true);
+  };
+
   useEffect(() => {
     if (plans.length > 0) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(plans));
-      setSnackbarMessage('Changes saved');
-      setSnackbarOpen(true);
+      showSnackbar('Changes saved');
     }
   }, [plans]);
 
   useEffect(() => {
     if (llmKey) {
       localStorage.setItem(LLM_KEY_STORAGE, llmKey);
-      setSnackbarMessage('API Key saved');
-      setSnackbarOpen(true);
+      showSnackbar('API Key saved');
     }
   }, [llmKey]);
 
@@ -105,11 +124,47 @@ function App() {
     }
   }, [cachedExamples]);
   
+  // One-time migration: group "tags" used to be display-name overrides stored
+  // separately. Fold them into real group names (skipping collisions), then
+  // drop the storage key.
   useEffect(() => {
-    if (Object.keys(groupTags).length > 0) {
-      localStorage.setItem(GROUP_TAGS_STORAGE, JSON.stringify(groupTags));
+    const savedTags = localStorage.getItem(GROUP_TAGS_STORAGE);
+    if (!savedTags) return;
+    localStorage.removeItem(GROUP_TAGS_STORAGE);
+    let tags;
+    try {
+      tags = JSON.parse(savedTags);
+    } catch {
+      return;
     }
-  }, [groupTags]);
+    const existing = new Set();
+    plans.forEach((plan) => {
+      if (plan.group) existing.add(plan.group);
+      plan.groupAssociations?.forEach((a) => existing.add(a.group));
+    });
+    const renames = [];
+    const taken = new Set();
+    Object.entries(tags).forEach(([oldName, tag]) => {
+      const newName = String(tag || "").trim();
+      if (!newName || newName === oldName) return;
+      if (existing.has(newName) || taken.has(newName)) return;
+      taken.add(newName);
+      renames.push([oldName, newName]);
+    });
+    if (renames.length > 0) {
+      setPlans((prevPlans) =>
+        renames.reduce(
+          (acc, [oldName, newName]) => renameGroupInPlans(acc, oldName, newName),
+          prevPlans
+        )
+      );
+      setGroups((prev) =>
+        prev.map((g) => renames.find(([oldName]) => oldName === g)?.[1] || g)
+      );
+      showSnackbar('Group tags were converted into group names');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const groupedPlans = plans.reduce((acc, plan) => {
     if (plan.groupAssociations && plan.groupAssociations.length > 0) {
@@ -255,41 +310,68 @@ function App() {
   };
 
   const handleTabChange = (event, newValue) => {
+    if (newValue === "__all__") {
+      setShowAllPlansPage(true);
+      return;
+    }
     setActiveGroup(newValue);
   };
 
   const handleCreateGroup = () => {
-    const newGroup = prompt("Enter new group name:");
-    if (newGroup) {
-      setGroups((prev) => {
-        if (!prev.includes(newGroup)) return [...prev, newGroup];
-        return prev;
-      });
-    }
+    setNameDialog({ mode: 'add-group' });
   };
 
-  const handleCreateTestPage = () => {
-    const testName = prompt("Enter test page name:");
-    if (testName) {
-      const newTest = {
-        id: plans.length,
-        plan_name: testName,
-        isTest: true,
-        group: "Tests",
-        goal: "Exercise Page",
-        questions: [],
-        code_template: {
-          lines: [],
-          changeable_areas: {},
-          changeable_areas_annotations: {},
-          changeable_areas_colors: {}
-        }
-      };
-      setPlans(prev => [...prev, newTest]);
-      if (!groups.includes("Tests")) {
-        setGroups(prev => [...prev, "Tests"]);
+  const handleAddGroup = (newGroup) => {
+    setGroups((prev) => {
+      if (!prev.includes(newGroup)) return [...prev, newGroup];
+      return prev;
+    });
+  };
+
+  const handleStartRenameGroup = (group) => {
+    setNameDialog({ mode: 'rename-group', group });
+  };
+
+  const handleRenameGroup = (oldName, newName) => {
+    if (newName === oldName) return;
+    setPlans((prev) => renameGroupInPlans(prev, oldName, newName));
+    setGroups((prev) => {
+      if (!prev.includes(oldName)) return prev;
+      return prev.map((g) => (g === oldName ? newName : g));
+    });
+    setCachedExamples((prev) => {
+      if (!(oldName in prev)) return prev;
+      const { [oldName]: moved, ...rest } = prev;
+      return { ...rest, [newName]: moved };
+    });
+    showSnackbar(`Group renamed to "${newName}"`);
+  };
+
+  const handleCreateTestPage = (testName) => {
+    const nextId = plans.reduce((maxId, plan) => {
+      const numericId = Number(plan.id);
+      return Number.isNaN(numericId) ? maxId : Math.max(maxId, numericId);
+    }, -1) + 1;
+    const newTest = {
+      id: nextId,
+      plan_name: testName,
+      isTest: true,
+      group: "Tests",
+      goal: "Exercise Page",
+      questions: [],
+      code_template: {
+        lines: [],
+        changeable_areas: {},
+        changeable_areas_annotations: {},
+        changeable_areas_colors: {}
       }
+    };
+    setPlans(prev => [...prev, newTest]);
+    if (!groups.includes("Tests")) {
+      setGroups(prev => [...prev, "Tests"]);
     }
+    // Drop the author straight into the new page's editor
+    setSelectedTest(newTest);
   };
 
   const handleCreatePlan = (newPlan) => {
@@ -413,8 +495,29 @@ function App() {
     }
     
     newPlan.groupAssociations = groupAssociations;
-    
+
     setPlans(prev => [...prev, newPlan]);
+  };
+
+  const handleMovePlan = (plan, fromGroup, targetGroup) => {
+    if (fromGroup === targetGroup) return;
+    const maxOrder = plans.reduce((max, p) => {
+      const association = p.groupAssociations?.find(a => a.group === targetGroup);
+      return association && association.order > max ? association.order : max;
+    }, -1);
+
+    const withoutSource = (plan.groupAssociations || []).filter(a => a.group !== fromGroup);
+    const existingIndex = withoutSource.findIndex(a => a.group === targetGroup);
+    const updatedAssociations =
+      existingIndex >= 0
+        ? withoutSource
+        : [...withoutSource, { group: targetGroup, order: maxOrder + 1 }];
+
+    handleUpdatePlan(plan.id, {
+      group: targetGroup, // Keep for backward compatibility
+      groupAssociations: updatedAssociations,
+    });
+    showSnackbar(`Moved "${plan.plan_name}" to ${displayGroupName(targetGroup)}`);
   };
 
   const handleDeletePlan = (id, fromGroup = null) => {
@@ -475,15 +578,13 @@ function App() {
         const modifiedPlan = newPlans.find(plan => Number(plan.id) === planId);
         console.log('Modified plan:', modifiedPlan);
         
-        setSnackbarMessage('Plan removed from group');
-        setSnackbarOpen(true);
+        showSnackbar('Plan removed from group');
         return newPlans;
       } else {
         // Otherwise, delete the plan completely (from all plans)
         console.log('Deleting plan completely');
         const newPlans = prevPlans.filter(plan => Number(plan.id) !== planId);
-        setSnackbarMessage('Plan deleted');
-        setSnackbarOpen(true);
+        showSnackbar('Plan deleted');
         return newPlans;
       }
     });
@@ -494,8 +595,7 @@ function App() {
       const previousState = history[history.length - 1];
       setPlans(previousState);
       setHistory(prev => prev.slice(0, -1));
-      setSnackbarMessage('Action undone');
-      setSnackbarOpen(true);
+      showSnackbar('Action undone');
     }
   };
 
@@ -511,9 +611,7 @@ function App() {
       setActiveGroup(0);
       setLlmKey("");
       setCachedExamples({});
-      setGroupTags({});
-      setSnackbarMessage('All saved data cleared');
-      setSnackbarOpen(true);
+      showSnackbar('All saved data cleared');
     }
   };
 
@@ -535,40 +633,42 @@ function App() {
     setEditMenuAnchor(null);
   };
 
-  const handleStartEditTag = (groupName) => {
-    setEditingTag(groupName);
-    setTagValue(groupTags[groupName] || "");
-  };
-
-  const handleTagChange = (e) => {
-    setTagValue(e.target.value);
-  };
-
-  const handleTagKeyDown = (e, groupName) => {
-    if (e.key === "Enter") {
-      const updatedTags = { ...groupTags, [groupName]: tagValue };
-      setGroupTags(updatedTags);
-      setEditingTag(null);
-      setSnackbarMessage(`Tag for Group ${groupName} updated`);
-      setSnackbarOpen(true);
-    } else if (e.key === "Escape") {
-      setEditingTag(null);
-    }
-  };
-
-  const handleTagBlur = (groupName) => {
-    const updatedTags = { ...groupTags, [groupName]: tagValue };
-    setGroupTags(updatedTags);
-    setEditingTag(null);
-  };
-
   const handleLoadExamplePlans = () => {
     if (window.confirm('Loading example plans will replace your current plans. Continue?')) {
       handleFileUpload(examplePlans);
-      setSnackbarMessage('Example plans loaded');
-      setSnackbarOpen(true);
+      showSnackbar('Example plans loaded');
     }
   };
+
+  const groupNameTaken = (name) =>
+    allGroups.some((g) => g !== nameDialog?.group && g === name)
+      ? 'A group with this name already exists'
+      : null;
+
+  const nameDialogConfigs = {
+    'add-test': {
+      title: 'New Test Page',
+      label: 'Test page name',
+      submitLabel: 'Create',
+      onSubmit: handleCreateTestPage,
+    },
+    'add-group': {
+      title: 'New Group',
+      label: 'Group name',
+      submitLabel: 'Create',
+      validate: groupNameTaken,
+      onSubmit: handleAddGroup,
+    },
+    'rename-group': {
+      title: `Rename ${displayGroupName(nameDialog?.group ?? '')}`,
+      label: 'Group name',
+      submitLabel: 'Rename',
+      initialValue: nameDialog?.group ?? '',
+      validate: groupNameTaken,
+      onSubmit: (name) => handleRenameGroup(nameDialog.group, name),
+    },
+  };
+  const nameDialogConfig = nameDialog ? nameDialogConfigs[nameDialog.mode] : null;
 
   return (
     <Box 
@@ -690,7 +790,7 @@ function App() {
               variant="contained"
               color="success"
               startIcon={<AddIcon />}
-              onClick={handleCreateTestPage}
+              onClick={() => setNameDialog({ mode: 'add-test' })}
             >
               Add Test
             </Button>
@@ -700,8 +800,7 @@ function App() {
               startIcon={<PreviewIcon />}
               onClick={() => {
                 if (!llmKey) {
-                  setSnackbarMessage('Please set LLM API key first');
-                  setSnackbarOpen(true);
+                  showSnackbar('Please set LLM API key first');
                   return;
                 }
                 setGenerateModalOpen(true);
@@ -737,8 +836,7 @@ function App() {
           onTabChange={handleTabChange}
           draggedOver={draggedOver}
           onDeletePlan={handleDeletePlan}
-          groupTags={groupTags}
-          onEditTag={handleStartEditTag}
+          onRenameGroup={handleStartRenameGroup}
           onCreateGroup={handleCreateGroup}
           onAddPlan={() => setAddPlanModalOpen(true)}
         />
@@ -797,87 +895,39 @@ function App() {
                   key={group}
                   label={
                     <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                      {editingTag === group ? (
-                        <TextField
-                          size="small"
-                          value={tagValue}
-                          onChange={handleTagChange}
-                          onKeyDown={(e) => handleTagKeyDown(e, group)}
-                          onBlur={() => handleTagBlur(group)}
-                          autoFocus
-                          onClick={(e) => e.stopPropagation()}
-                          sx={{ width: 120 }}
-                        />
-                      ) : (
-                        <>
-                          <Box 
-                            sx={{ 
-                              px: 1.5,  // Add horizontal padding to create a click area
-                              py: 0.5,  // Add vertical padding for better clickability
-                              borderRadius: 1,
-                              mr: 1,
-                              '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.04)' }
-                            }}
-                            // This box serves as a clickable area that won't trigger edit
-                            onClick={(e) => {
-                              // Don't stop propagation - let click go through to the Tab
-                              // But mark event as handled to prevent tag editing
-                              e.preventDefault();
-                            }}
-                          >
-                            {groupTags[group] ? (
-                              groupTags[group]
-                            ) : (
-                              `Group ${group}`
-                            )}
-                          </Box>
-                          
-                          {!groupTags[group] && (
-                            <Tooltip title="Add tag">
-                              <IconButton
-                                size="small"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleStartEditTag(group);
-                                }}
-                                sx={{ width: 20, height: 20 }}
-                              >
-                                <LabelIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          )}
-                          {groupTags[group] && (
-                            <Tooltip title="Edit tag">
-                              <IconButton
-                                size="small"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleStartEditTag(group);
-                                }}
-                                sx={{ width: 20, height: 20 }}
-                              >
-                                <EditIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          )}
-                        </>
-                      )}
-                      {(!groupedPlans[group] || groupedPlans[group].length === 0) && (
+                      <Box sx={{ px: 1.5, py: 0.5, borderRadius: 1, mr: 1 }}>
+                        {displayGroupName(group)}
+                      </Box>
+                      <Tooltip title="Rename group">
                         <IconButton
                           size="small"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleDeleteGroup(group);
+                            handleStartRenameGroup(group);
                           }}
-                          sx={{ 
-                            ml: 1,
-                            width: 20,
-                            height: 20,
-                            '& svg': { fontSize: 16 }
-                          }}
+                          sx={{ width: 20, height: 20 }}
                         >
-                          <CloseIcon />
+                          <EditIcon fontSize="small" />
                         </IconButton>
+                      </Tooltip>
+                      {(!groupedPlans[group] || groupedPlans[group].length === 0) && (
+                        <Tooltip title="Delete empty group">
+                          <IconButton
+                            size="small"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteGroup(group);
+                            }}
+                            sx={{
+                              ml: 1,
+                              width: 20,
+                              height: 20,
+                              '& svg': { fontSize: 16 }
+                            }}
+                          >
+                            <CloseIcon />
+                          </IconButton>
+                        </Tooltip>
                       )}
                     </Box>
                   }
@@ -890,24 +940,23 @@ function App() {
                   }}
                 />
               ))}
+              <Tab
+                value="__all__"
+                icon={<ViewListIcon />}
+                iconPosition="start"
+                label="All Plans"
+                sx={{ minHeight: 48, color: 'secondary.main' }}
+              />
             </Tabs>
-            <IconButton
-              color="primary"
-              onClick={handleCreateGroup}
-              sx={{ ml: 1, mb: 2 }}
-            >
-              <AddIcon />
-            </IconButton>
-            <IconButton
-              color="secondary"
-              onClick={() => setShowAllPlansPage(true)}
-              sx={{ ml: 1, mb: 2 }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                <ViewListIcon />
-                <Typography sx={{ ml: 1 }}>All Plans</Typography>
-              </Box>
-            </IconButton>
+            <Tooltip title="Add group">
+              <IconButton
+                color="primary"
+                onClick={handleCreateGroup}
+                sx={{ ml: 1, mb: 2 }}
+              >
+                <AddIcon />
+              </IconButton>
+            </Tooltip>
           </Box>
           
           {allGroups.map((group, index) => (
@@ -928,37 +977,53 @@ function App() {
             >
               <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center' }}>
-                  {groupTags[group] ? `${groupTags[group]} (Group ${group})` : `Group ${group}`}
+                  {displayGroupName(group)}
                 </Typography>
-                {!groupTags[group] && (
-                  <Button 
-                    startIcon={<LabelIcon />} 
-                    size="small" 
-                    onClick={() => handleStartEditTag(group)}
-                  >
-                    Add Tag
-                  </Button>
-                )}
-                {groupTags[group] && (
-                  <Button 
-                    startIcon={<EditIcon />} 
-                    size="small" 
-                    onClick={() => handleStartEditTag(group)}
-                  >
-                    Edit Tag
-                  </Button>
-                )}
+                <Button
+                  startIcon={<EditIcon />}
+                  size="small"
+                  onClick={() => handleStartRenameGroup(group)}
+                >
+                  Rename Group
+                </Button>
               </Box>
-              <PlanCards
-                plans={groupedPlans[group] ? groupedPlans[group] : []}
-                onEditPlan={handleEditPlan}
-                onUpdatePlan={handleUpdatePlan}
-                onClonePlan={handleClonePlan}
-                onDeletePlan={handleDeletePlan}
-                availableGroups={availableGroups}
-                groupTags={groupTags}
-                currentGroup={group}
-              />
+              {groupedPlans[group]?.length > 0 ? (
+                <>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                    Drag cards between rows to reorder — or drop a card on another group's tab to add it there.
+                  </Typography>
+                  <PlanCards
+                    plans={groupedPlans[group]}
+                    onEditPlan={handleEditPlan}
+                    onUpdatePlan={handleUpdatePlan}
+                    onClonePlan={handleClonePlan}
+                    onMovePlan={handleMovePlan}
+                    onDeletePlan={handleDeletePlan}
+                    availableGroups={availableGroups}
+                    currentGroup={group}
+                  />
+                </>
+              ) : (
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '160px',
+                    color: 'text.secondary',
+                    textAlign: 'center',
+                    gap: 1,
+                  }}
+                >
+                  <Typography variant="body1">
+                    This group is empty — drag plan cards here.
+                  </Typography>
+                  <Typography variant="caption">
+                    You can also drop a card from another group onto this group's tab above.
+                  </Typography>
+                </Box>
+              )}
             </Paper>
           ))}
         </Paper>
@@ -969,8 +1034,20 @@ function App() {
           plan={selectedPlan}
           onSave={handleSaveChanges}
           onClose={() => setSelectedPlan(null)}
+          onNotify={showSnackbar}
         />
       )}
+
+      <NameDialog
+        open={Boolean(nameDialogConfig)}
+        title={nameDialogConfig?.title ?? ''}
+        label={nameDialogConfig?.label ?? ''}
+        submitLabel={nameDialogConfig?.submitLabel}
+        initialValue={nameDialogConfig?.initialValue ?? ''}
+        validate={nameDialogConfig?.validate}
+        onSubmit={nameDialogConfig?.onSubmit ?? (() => {})}
+        onClose={() => setNameDialog(null)}
+      />
 
       <AddPlanModal
         open={addPlanModalOpen}
@@ -985,6 +1062,8 @@ function App() {
           test={selectedTest}
           onSave={handleSaveTest}
           onClose={() => setSelectedTest(null)}
+          llmKey={llmKey}
+          onNotify={showSnackbar}
         />
       )}
 
@@ -994,9 +1073,9 @@ function App() {
         onClose={() => setSnackbarOpen(false)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
       >
-        <Alert 
-          onClose={() => setSnackbarOpen(false)} 
-          severity="info" 
+        <Alert
+          onClose={() => setSnackbarOpen(false)}
+          severity={snackbarSeverity}
           sx={{ width: '100%' }}
         >
           {snackbarMessage}
@@ -1029,13 +1108,11 @@ function App() {
                 ...prev,
                 [groupName]: { context, rstContent }
               }));
-              setSnackbarMessage(`Example for Group ${groupName} generated successfully`);
-              setSnackbarOpen(true);
+              showSnackbar(`Example for Group ${groupName} generated successfully`);
             }
           } catch (error) {
             console.error("Error generating example:", error);
-            setSnackbarMessage(`Error generating example for Group ${groupName}`);
-            setSnackbarOpen(true);
+            showSnackbar(`Error generating example for Group ${groupName}`, 'error');
           }
         }}
         onPreviewExample={(groupName) => {

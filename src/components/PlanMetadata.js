@@ -71,6 +71,33 @@ const PlanMetadata = ({ metadata, onUpdateMetadata }) => {
                 </TableCell>
               </TableRow>
             ))}
+            <TableRow>
+              <TableCell>
+                <TextField
+                  placeholder="New key"
+                  fullWidth
+                  value={newKey}
+                  onChange={(e) => setNewKey(e.target.value)}
+                />
+              </TableCell>
+              <TableCell>
+                <TextField
+                  placeholder="New value"
+                  fullWidth
+                  value={newValue}
+                  onChange={(e) => setNewValue(e.target.value)}
+                />
+              </TableCell>
+              <TableCell>
+                <Button
+                  startIcon={<AddCircleOutlineIcon />}
+                  onClick={handleAddMetadata}
+                  disabled={!newKey || !newValue}
+                >
+                  Add
+                </Button>
+              </TableCell>
+            </TableRow>
           </TableBody>
         </Table>
       </TableContainer>

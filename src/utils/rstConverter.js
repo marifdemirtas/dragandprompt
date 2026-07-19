@@ -339,7 +339,11 @@ const generateTrueFalse = (questionId, question, plan) => {
   return content;
 };
 
-const generateFillInTheBlank = (questionId, question, plan) => {
+export const generateFillInTheBlank = (questionId, question, plan) => {
+  // Test pages have no code template; skip with an RST comment instead of crashing.
+  if (!plan?.code_template?.lines) {
+    return `.. Skipped ${questionId}: Fill in the Blank requires a plan code template.\n\n`;
+  }
   let content = `.. fillintheblank:: ${questionId}\n`;
   content += `   :code_template: |\n`;
 
@@ -414,7 +418,11 @@ const generateParsonsProblem = (questionId, question, plan) => {
   return content;
 };
 
-const generateClickableAreas = (questionId, question, plan) => {
+export const generateClickableAreas = (questionId, question, plan) => {
+  // Test pages have no code template; skip with an RST comment instead of crashing.
+  if (!plan?.code_template?.lines) {
+    return `.. Skipped ${questionId}: Clickable Areas requires a plan code template.\n\n`;
+  }
   let content = `.. clickablearea:: ${questionId}\n`;
   content += `   :question: ${question.stem}\n`;
   content += `   :iscode:\n\n`;
@@ -724,7 +732,7 @@ export const generateGroupRST = async (groupName, groupPlans, context) => {
 };
 
 // Add new function to generate activecode question
-const generateActiveCode = (questionId, question) => {
+export const generateActiveCode = (questionId, question) => {
   let content = `.. activecode:: ${questionId}\n`;
   content += `   :language: python\n`;
   

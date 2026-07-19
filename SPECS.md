@@ -10,8 +10,9 @@
 **What it is.** A single-page web app for instructors to author *contextual computing
 tutorials*. Instructors build reusable **programming plans** (annotated code templates with
 fill-in-the-blank "changeable areas"), organize them into **groups**, attach **questions**,
-optionally use an **LLM** to generate contextual examples, and **export a Runestone-compatible
-reStructuredText (RST) document tree** as a downloadable zip.
+optionally use an **LLM** to generate contextual examples, and export the tutorial as a
+downloadable zip — either a **Runestone-compatible reStructuredText (RST) document tree** (§5)
+or a **PrairieLearn `questions/` + `assessments/` course tree** (§5a).
 
 - Repo / product name: **Drag & Prompt** (README). In-UI title: **"Purpose-First Tutorial
   Generator"** (v0.9). `package.json` name: `programming-plan-editor`.
@@ -54,11 +55,12 @@ Component map (file → responsibility):
 | [src/components/EditPlanModal.js](src/components/EditPlanModal.js) | Main editor for a regular plan. Edits `plan_name`/`goal`; Monaco editor with a custom tokenizer that highlights `@@key@@` placeholders; select text → create a "changeable area" (values list, annotation, color via `react-color`). Hosts `PlanMetadata` + `PlanQuestions`. |
 | [src/components/PlanMetadata.js](src/components/PlanMetadata.js) | Editable key/value table for a plan's `plan_metadata`. |
 | [src/components/PlanQuestions.js](src/components/PlanQuestions.js) | Question authoring UI (5 types). `react-dnd` `DraggableBlock` for Parsons ordering. "Ask for Suggestion" calls the LLM to auto-fill a question. |
-| [src/components/TestPageModal.js](src/components/TestPageModal.js) | Editor for **test/exercise pages** (`isTest: true`). Adds `preamble` + `reference` fields and the **Active Code** question type (Monaco editors + test cases). LLM "Suggest Preamble/Question". |
+| [src/components/TestPageModal.js](src/components/TestPageModal.js) | Editor for **test/exercise pages** (`isTest: true`). Adds `preamble` + `reference` fields and the **Active Code** and **Open-Ended Code** question types (Monaco editors + test cases; open-ended test cases optional). LLM "Suggest Preamble/Question". |
 | [src/components/LLMKeyModal.js](src/components/LLMKeyModal.js) | Dialog to enter the LLM key as `API_KEY|ENDPOINT_URI` (password field). |
 | [src/components/GenerateExamplesModal.js](src/components/GenerateExamplesModal.js) | Lists groups; per group add optional context and generate an integrated contextual example. Shows "Cached" chips + preview. |
 | [src/components/RSTPreviewDialog.js](src/components/RSTPreviewDialog.js) | Read-only tabbed viewer of generated `rstContent` per group (monospace). |
 | [src/utils/rstConverter.js](src/utils/rstConverter.js) | **Core engine** (not a component): RST generation, JSZip packaging + download, and LLM calls. |
+| [src/utils/plConverter.js](src/utils/plConverter.js) | **PrairieLearn exporter**: builds a PL `questions/` + `assessments/` tree (one folder per page/question), zips and downloads it. See §5a. |
 | [src/data/plans-sql.json](src/data/plans-sql.json) | Seed dataset (10 SQL plans across groups "1" and "3"). |
 
 ---
@@ -126,7 +128,9 @@ Component map (file → responsibility):
 ### Test/exercise page (`isTest: true`)
 
 Adds top-level `preamble` (intro text) and `reference` (reference code); does **not** require
-`code_template` / `plan_metadata`. Supports the extra **Active Code** question type.
+`code_template` / `plan_metadata`. Supports the extra **Active Code** and **Open-Ended Code**
+question types. Created via the "Add Test" button in [src/App.js](src/App.js); independent of
+plan groups in the PL export (own zone per test page, see §5a).
 
 ### Question types
 
@@ -140,6 +144,7 @@ Type-tagged objects; `question_id` is auto-assigned (e.g. `MCQ_1`, `Parsons Prob
 | **Parsons Problem** | `{ stem, blocks: [{ text, isDistractor }], correctOrder: number[] }` |
 | **Clickable Areas** | `{ stem, areas: string[] }` — `areas` are changeable-area keys |
 | **Active Code** *(test pages only)* | `{ stem, initialCode, solutionCode, testCases }` |
+| **Open-Ended Code** *(test pages only)* | `{ stem, initialCode, testCases }` — `testCases` optional; empty = fully open-ended, manually reviewed |
 
 Type registry is defined inline as `questionTypeIcons` in
 [src/components/PlanQuestions.js](src/components/PlanQuestions.js) (5 types) and
@@ -160,9 +165,9 @@ Type registry is defined inline as `questionTypeIcons` in
 
 ---
 
-## 5. RST Export Pipeline
+## 5. Export Pipelines
 
-Two client-side download paths (no server):
+Three client-side download paths (no server): JSON, Runestone RST, and PrairieLearn (§5a).
 
 - **JSON export** — `handleExport()` in [src/App.js](src/App.js) serializes `plans` and
   downloads `plans.json` (round-trippable; re-imported via
@@ -201,6 +206,59 @@ Other Runestone directives used: `.. plandisplay::`, `.. qnum::`, `.. toctree::`
 
 ---
 
+## 5a. PrairieLearn Export Pipeline
+
+`handleExportPL()` in [src/App.js](src/App.js) calls `exportPL(plans, llmKey, cachedExamples)`
+in [src/utils/plConverter.js](src/utils/plConverter.js), which zips and downloads
+**`prairielearn_questions.zip`** containing:
+
+```
+questions/pfp/assessment1/<qid>/     # one folder per page or question
+  info.json                          # uuid, title, topic (= group), tags, type v3
+  question.html                      # pl-* elements
+  server.py / tests/…                # when needed (answers, autograders, starter code)
+assessments/pfp/assessment1/infoAssessment.json
+plans.json                           # round-trippable project file
+```
+
+**Page/question ordering** (both in the manifest and in the assessment zones — one zone per
+group): each group's *Integrated Example* page first, then each plan's page immediately
+followed by that plan's questions; plans within a group sort by `order`. **Test pages**
+(`isTest: true`) are independent of the plan groups: they come after all group zones, each as
+**its own zone** titled by the test name (page + its questions), under the `Exercises` topic.
+An instructor-facing
+**Instructor Guide** page (`instructor_guide` qid, repurposed from the old outline page) ships
+in `questions/` but is excluded from the assessment zones; it explains how to copy the
+`questions/pfp/` folder and the generated `zones` array into an existing course/assessment.
+
+**Page formatting**: pages embed a shared `<style>` block. Plan code templates render as a
+styled card (`pfp-code-template`) with each `@@area@@` highlighted in its
+`changeable_areas_colors` color plus a legend from `changeable_areas_annotations`. Content
+instructors must edit is wrapped in orange `pfp-instructor-todo` callouts. Integrated Example
+pages show a template card per plan, then a single **Complete Example**: all plans' code
+combined into one runnable `pl-file-editor` window (`integrated_example.py`), externally graded
+by `prairielearn/grader-python` with a generated `tests/test.py` that runs the file and reports
+its output. Placeholders resolve via the group's LLM `changeable_areas_mapping` when cached,
+otherwise via a group-level fallback (first value per area *name*, shared across plans) plus an
+Instructor TODO box.
+
+### Question → PL element mapping
+
+| Question type | PL element |
+|---------------|------------|
+| MCQ | `pl-multiple-choice` (per-answer `feedback`) |
+| True/False | `pl-multiple-choice` (question `feedback` shown on the wrong option) |
+| Fill in the Blank | `pl-code` (blanked template) + `pl-string-input` (`remove-spaces`, `remove-leading-trailing`; answer via `server.py`) |
+| Parsons Problem | `pl-order-blocks` (`grading-method="ordered"`) |
+| Clickable Areas | `pl-checkbox` (one option per changeable area) |
+| Active Code | `pl-file-editor` + external grading (`prairielearn/grader-python`); `testCases` lines `call -> expected` become unit tests (`->`-less lines = runs-without-error checks; names typed function/variable by call shape) |
+| Open-Ended Code | Same as Active Code; with no `testCases` the grader runs the code and shows its output, and the assessment entry gets `manualPoints: 1` for instructor review |
+
+Unit tests: [src/utils/plConverter.test.js](src/utils/plConverter.test.js) (`generatePL` +
+`buildAssessments` are exported for testing).
+
+---
+
 ## 6. LLM Integration
 
 Implemented in [src/utils/rstConverter.js](src/utils/rstConverter.js)
@@ -222,7 +280,9 @@ Implemented in [src/utils/rstConverter.js](src/utils/rstConverter.js)
 
 Flagged for awareness (not fixed):
 
-1. **Hardcoded default LLM/Azure key** in [src/App.js](src/App.js) (~lines 60–62).
+1. **Default LLM endpoint hardcoded** in [src/App.js](src/App.js) (~lines 60–66): first run
+   seeds `llm-api-key` with `.|http://localhost:11434/api/chat` (placeholder key + local Ollama
+   endpoint). No secret is committed — an earlier hardcoded Azure key has already been removed.
 2. **Dead dependencies** — declared in `package.json` but never imported in `src/`:
    `react-router-dom`, `react-beautiful-dnd`, and all
    `codemirror`/`@uiw/react-codemirror`/`@codemirror/*` (Monaco is the editor actually used).
@@ -240,6 +300,13 @@ Flagged for awareness (not fixed):
    [src/components/PlanQuestions.js](src/components/PlanQuestions.js).
 7. **No `devDependencies`** — all packages, including the testing libraries, are listed under
    `dependencies` in `package.json`.
+8. **Stale component tests** — the suites for `PlanCards`, `AddPlanModal`, `LLMKeyModal`,
+   `RSTPreviewDialog`, `App`, and `rstConverter` predate later component/API changes (missing
+   `availableGroups` prop, `generateActiveCode` no longer exported, drifted selectors) and fail;
+   [src/utils/plConverter.test.js](src/utils/plConverter.test.js) is the maintained suite.
+9. **PrairieLearn UUIDs regenerate per export** — re-exporting produces new `uuid`s for the
+   same QIDs, so re-syncing an already-imported package makes PL treat them as new questions.
+   Mitigated by the copy-zones-once workflow described on the generated Instructor Guide page.
 
 ---
 
@@ -252,6 +319,7 @@ src/
   App.css, index.css    # global CSS (only index.css is imported)
   components/           # all UI (see table in §2), each with a *.test.js
   utils/rstConverter.js # RST generation + JSZip + LLM
+  utils/plConverter.js  # PrairieLearn export (see §5a)
   data/plans-sql.json   # seed dataset
 public/                 # CRA static assets
 build/                  # generated output (ignore in source work)

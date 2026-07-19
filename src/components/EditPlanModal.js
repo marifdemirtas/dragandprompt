@@ -17,9 +17,11 @@ import {
   Typography,
   Box,
   Popover,
-  Grid,
   ToggleButton,
   ToggleButtonGroup,
+  Collapse,
+  Divider,
+  Tooltip,
 } from "@mui/material";
 import { Editor, useMonaco } from "@monaco-editor/react";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -30,9 +32,7 @@ import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import PlanMetadata from "./PlanMetadata"; // Import the new component
 import PlanQuestions from "./PlanQuestions";
 import EditIcon from "@mui/icons-material/Edit";
-import FullscreenIcon from '@mui/icons-material/Fullscreen';
-import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
-import HeightIcon from '@mui/icons-material/Height';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { Light as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vs2015 } from 'react-syntax-highlighter/dist/esm/styles/hljs';
 import python from 'react-syntax-highlighter/dist/esm/languages/hljs/python';
@@ -69,7 +69,8 @@ const monocoLikeTheme = `
   }
 `;
 
-const EditPlanModal = ({ plan, onSave, onClose }) => {
+const EditPlanModal = ({ plan, onSave, onClose, onNotify }) => {
+  const notify = onNotify || ((message) => alert(message));
   const [editedPlan, setEditedPlan] = useState({ ...plan });
   const [newKey, setNewKey] = useState("");
   const [newValue, setNewValue] = useState("");
@@ -79,7 +80,6 @@ const EditPlanModal = ({ plan, onSave, onClose }) => {
   const [editorInstance, setEditorInstance] = useState(null);
   const [editingKey, setEditingKey] = useState(null);
   const [newKeyName, setNewKeyName] = useState("");
-  const [isScrollable, setIsScrollable] = useState(true);
   const [expandedBox, setExpandedBox] = useState(null);
   const [isEditingName, setIsEditingName] = useState(false);
   const [viewMode, setViewMode] = useState('compare'); // 'edit', 'preview', or 'compare'
@@ -391,7 +391,7 @@ const EditPlanModal = ({ plan, onSave, onClose }) => {
     }
 
     if (editedPlan.code_template.changeable_areas[newKeyName]) {
-      alert("This key already exists!");
+      notify("This key already exists!", "error");
       return;
     }
 
@@ -566,217 +566,213 @@ const EditPlanModal = ({ plan, onSave, onClose }) => {
               <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                 Changeable Areas
               </AccordionSummary>
-              <AccordionDetails 
-                style={{ 
-                  maxHeight: isScrollable ? '500px' : 'none',
-                  overflow: isScrollable ? 'auto' : 'visible'
-                }}
-              >
-                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-                  <Box display="flex" gap={2} alignItems="center" flex={1}>
-                    <TextField
-                      label="New Changeable Key"
-                      value={newKey}
-                      onChange={(e) => setNewKey(e.target.value)}
-                      fullWidth
-                      size="small"
-                      helperText={selectedText ? "Selected text will be made changeable" : "Select text in editor to make changeable"}
-                    />
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      onClick={handleAddChangeableArea}
-                      startIcon={<AddCircleOutlineIcon />}
-                      disabled={!newKey || (!selectedText && !editedPlan.code_template.changeable_areas[newKey])}
-                    >
-                      Add
-                    </Button>
-                  </Box>
-                  <Button
-                    startIcon={<HeightIcon />}
-                    onClick={() => setIsScrollable(!isScrollable)}
+              <AccordionDetails style={{ maxHeight: '500px', overflow: 'auto' }}>
+                <Box display="flex" gap={2} alignItems="center" mb={2}>
+                  <TextField
+                    label="New Changeable Key"
+                    value={newKey}
+                    onChange={(e) => setNewKey(e.target.value)}
+                    fullWidth
                     size="small"
-                    sx={{ ml: 2 }}
+                    helperText={selectedText ? "Selected text will be made changeable" : "Select text in editor to make changeable"}
+                  />
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    onClick={handleAddChangeableArea}
+                    startIcon={<AddCircleOutlineIcon />}
+                    disabled={!newKey || (!selectedText && !editedPlan.code_template.changeable_areas[newKey])}
                   >
-                    {isScrollable ? 'Disable Scroll' : 'Enable Scroll'}
+                    Add
                   </Button>
                 </Box>
 
-                <Grid container spacing={2}>
-                  {Object.keys(editedPlan.code_template.changeable_areas).map((key) => (
-                    <Grid 
-                      item 
-                      xs={12} 
-                      sm={expandedBox === key ? 12 : 6} 
-                      md={expandedBox === key ? 12 : 4} 
-                      key={key}
-                    >
-                      <Box
-                        border="1px solid #ccc"
-                        borderRadius="8px"
-                        padding="16px"
-                        height="100%"
-                        sx={{
-                          transition: 'all 0.3s ease',
-                          position: 'relative',
-                        }}
-                      >
-                        <div style={{ 
-                          display: "flex", 
-                          alignItems: "center", 
-                          gap: "10px", 
-                          marginBottom: "10px", 
-                          justifyContent: "space-between" 
-                        }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                            {editingKey === key ? (
-                              <>
-                                <TextField
-                                  size="small"
-                                  value={newKeyName}
-                                  onChange={(e) => setNewKeyName(e.target.value)}
-                                  autoFocus
-                                  onKeyPress={(e) => {
-                                    if (e.key === 'Enter') {
-                                      handleRenameKey(key);
-                                    }
-                                  }}
-                                />
-                                <Button
-                                  size="small"
-                                  variant="contained"
-                                  onClick={() => handleRenameKey(key)}
-                                >
-                                  Save
-                                </Button>
-                                <Button
-                                  size="small"
-                                  onClick={() => {
-                                    setEditingKey(null);
-                                    setNewKeyName("");
-                                  }}
-                                >
-                                  Cancel
-                                </Button>
-                              </>
-                            ) : (
-                              <>
-                                <Typography variant="subtitle1">Key: {key}</Typography>
-                                <IconButton
-                                  size="small"
-                                  onClick={() => {
-                                    setEditingKey(key);
-                                    setNewKeyName(key);
-                                  }}
-                                >
-                                  <EditIcon fontSize="small" />
-                                </IconButton>
-                              </>
-                            )}
-                          </div>
-                          <div style={{ display: 'flex', gap: '4px' }}>
-                            <IconButton
-                              size="small"
-                              onClick={() => setExpandedBox(expandedBox === key ? null : key)}
-                            >
-                              {expandedBox === key ? (
-                                <FullscreenExitIcon fontSize="small" />
-                              ) : (
-                                <FullscreenIcon fontSize="small" />
-                              )}
-                            </IconButton>
-                            <IconButton
-                              color="error"
-                              onClick={() => handleRemoveChangeableArea(key)}
-                            >
-                              <DeleteForeverIcon />
-                            </IconButton>
-                          </div>
-                        </div>
-
-                        <div style={{
-                          display: 'flex',
-                          flexDirection: expandedBox === key ? 'row' : 'column',
-                          gap: '16px',
-                          alignItems: expandedBox === key ? 'flex-start' : 'stretch',
-                        }}>
-                          <div style={{ flex: expandedBox === key ? 1 : 'auto' }}>
-                            <TextField
-                              label="Edit Annotation"
-                              fullWidth
-                              margin="normal"
-                              size="small"
-                              value={editedPlan.code_template.changeable_areas_annotations[key]}
-                              onChange={(e) => handleAnnotationChange(key, e.target.value)}
-                            />
-                            <Button
-                              variant="contained"
-                              size="small"
-                              style={{
-                                backgroundColor:
-                                  editedPlan.code_template.changeable_areas_colors[key],
-                                color: "#fff",
-                              }}
-                              onClick={(e) => handleColorClick(e, key)}
-                            >
-                              Pick Color
-                            </Button>
-                          </div>
-                          <List 
-                            dense 
-                            style={{ 
-                              flex: expandedBox === key ? 2 : 'auto',
-                              maxHeight: expandedBox === key ? '300px' : 'none',
-                              overflow: expandedBox === key ? 'auto' : 'visible',
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  {Object.keys(editedPlan.code_template.changeable_areas).map((key) => {
+                    const isOpen = expandedBox === key;
+                    const values = editedPlan.code_template.changeable_areas[key] || [];
+                    const annotation = editedPlan.code_template.changeable_areas_annotations[key];
+                    return (
+                      <Box key={key} sx={{ border: '1px solid #ccc', borderRadius: 2 }}>
+                        <Box
+                          onClick={() => setExpandedBox(isOpen ? null : key)}
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1.5,
+                            px: 2,
+                            py: 1,
+                            cursor: 'pointer',
+                            '&:hover': { bgcolor: 'action.hover' },
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              width: 14,
+                              height: 14,
+                              borderRadius: '50%',
+                              flexShrink: 0,
+                              bgcolor: editedPlan.code_template.changeable_areas_colors[key] || 'grey.400',
+                            }}
+                          />
+                          <Typography variant="subtitle2">{key}</Typography>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
                             }}
                           >
-                            {editedPlan.code_template.changeable_areas[key].map((value, idx) => (
-                              <ListItem key={idx}>
-                                <ListItemText 
-                                  primary={value}
-                                  primaryTypographyProps={{ 
-                                    style: { 
-                                      whiteSpace: 'nowrap',
-                                      overflow: 'hidden',
-                                      textOverflow: 'ellipsis'
-                                    }
-                                  }}
-                                />
-                                <ListItemSecondaryAction>
-                                  <IconButton
-                                    edge="end"
-                                    size="small"
-                                    onClick={() => handleRemoveValue(key, value)}
-                                  >
-                                    <DeleteIcon />
-                                  </IconButton>
-                                </ListItemSecondaryAction>
-                              </ListItem>
-                            ))}
-                            <ListItem>
-                              <TextField
-                                label="Add Value"
+                            {values.length} value{values.length === 1 ? '' : 's'}
+                            {annotation ? ` — ${annotation}` : ''}
+                          </Typography>
+                          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center' }}>
+                            <Tooltip title="Delete area">
+                              <IconButton
                                 size="small"
+                                color="error"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleRemoveChangeableArea(key);
+                                }}
+                              >
+                                <DeleteForeverIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                            <IconButton size="small">
+                              {isOpen ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+                            </IconButton>
+                          </Box>
+                        </Box>
+                        <Collapse in={isOpen}>
+                          <Divider />
+                          <Box sx={{ p: 2, display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                            <Box sx={{ flex: 1, minWidth: 240 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                {editingKey === key ? (
+                                  <>
+                                    <TextField
+                                      size="small"
+                                      value={newKeyName}
+                                      onChange={(e) => setNewKeyName(e.target.value)}
+                                      autoFocus
+                                      onKeyPress={(e) => {
+                                        if (e.key === 'Enter') {
+                                          handleRenameKey(key);
+                                        }
+                                      }}
+                                    />
+                                    <Button
+                                      size="small"
+                                      variant="contained"
+                                      onClick={() => handleRenameKey(key)}
+                                    >
+                                      Save
+                                    </Button>
+                                    <Button
+                                      size="small"
+                                      onClick={() => {
+                                        setEditingKey(null);
+                                        setNewKeyName("");
+                                      }}
+                                    >
+                                      Cancel
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Typography variant="subtitle1">Key: {key}</Typography>
+                                    <Tooltip title="Rename key">
+                                      <IconButton
+                                        size="small"
+                                        onClick={() => {
+                                          setEditingKey(key);
+                                          setNewKeyName(key);
+                                        }}
+                                      >
+                                        <EditIcon fontSize="small" />
+                                      </IconButton>
+                                    </Tooltip>
+                                  </>
+                                )}
+                              </div>
+                              <TextField
+                                label="Edit Annotation"
                                 fullWidth
-                                value={newValue}
-                                onChange={(e) => setNewValue(e.target.value)}
+                                margin="normal"
+                                size="small"
+                                value={annotation}
+                                onChange={(e) => handleAnnotationChange(key, e.target.value)}
                               />
                               <Button
                                 variant="contained"
                                 size="small"
-                                onClick={() => handleAddValue(key)}
-                                color="primary"
-                                style={{ marginLeft: '8px' }}
+                                style={{
+                                  backgroundColor:
+                                    editedPlan.code_template.changeable_areas_colors[key],
+                                  color: "#fff",
+                                }}
+                                onClick={(e) => handleColorClick(e, key)}
                               >
-                                Add
+                                Pick Color
                               </Button>
-                            </ListItem>
-                          </List>
-                        </div>
+                            </Box>
+                            <List
+                              dense
+                              style={{ flex: 1, minWidth: 240, maxHeight: '300px', overflow: 'auto' }}
+                            >
+                              {values.map((value, idx) => (
+                                <ListItem key={idx}>
+                                  <ListItemText
+                                    primary={value}
+                                    primaryTypographyProps={{
+                                      style: {
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis'
+                                      }
+                                    }}
+                                  />
+                                  <ListItemSecondaryAction>
+                                    <Tooltip title="Remove value">
+                                      <IconButton
+                                        edge="end"
+                                        size="small"
+                                        onClick={() => handleRemoveValue(key, value)}
+                                      >
+                                        <DeleteIcon />
+                                      </IconButton>
+                                    </Tooltip>
+                                  </ListItemSecondaryAction>
+                                </ListItem>
+                              ))}
+                              <ListItem>
+                                <TextField
+                                  label="Add Value"
+                                  size="small"
+                                  fullWidth
+                                  value={newValue}
+                                  onChange={(e) => setNewValue(e.target.value)}
+                                />
+                                <Button
+                                  variant="contained"
+                                  size="small"
+                                  onClick={() => handleAddValue(key)}
+                                  color="primary"
+                                  style={{ marginLeft: '8px' }}
+                                >
+                                  Add
+                                </Button>
+                              </ListItem>
+                            </List>
+                          </Box>
+                        </Collapse>
                       </Box>
-                    </Grid>
-                  ))}
-                </Grid>
+                    );
+                  })}
+                </Box>
               </AccordionDetails>
             </Accordion>
 
@@ -801,6 +797,7 @@ const EditPlanModal = ({ plan, onSave, onClose }) => {
           <AccordionDetails>
             <PlanQuestions
               llmKey={llmKey}
+              onNotify={onNotify}
               planJson={editedPlan}
               questions={editedPlan.questions || []}
               onUpdateQuestions={(updatedQuestions) =>

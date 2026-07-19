@@ -1,23 +1,25 @@
 import React, { useState } from "react";
-import { 
+import {
   Grid, Card, CardContent, Typography, Button, TextField,
-  Menu, MenuItem, IconButton, Tooltip, Box, Chip
+  Menu, MenuItem, IconButton, Tooltip, Box, Chip,
+  ListSubheader, Divider
 } from "@mui/material";
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteIcon from '@mui/icons-material/Delete';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import EditIcon from '@mui/icons-material/Edit';
+import { displayGroupName } from '../utils/groupName';
 
 // New internal component representing a single plan card
-const PlanCard = ({ 
-  plan, 
-  onEditPlan, 
-  onUpdatePlan, 
+const PlanCard = ({
+  plan,
+  onEditPlan,
+  onUpdatePlan,
   onClonePlan,
+  onMovePlan,
   onDeletePlan,
   availableGroups,
-  currentGroup,
-  groupTags = {}
+  currentGroup
 }) => {
   const [groupValue, setGroupValue] = useState(plan.group || "");
   const [orderValue, setOrderValue] = useState(plan.order || "");
@@ -112,6 +114,15 @@ const PlanCard = ({
     }
     setAnchorEl(null);
   };
+
+  const handleMoveToGroup = (targetGroup) => {
+    if (targetGroup !== currentGroup && onMovePlan) {
+      onMovePlan(plan, currentGroup, targetGroup);
+    }
+    setAnchorEl(null);
+  };
+
+  const otherGroups = availableGroups.filter((group) => group !== currentGroup);
   
   // Get the total number of groups this plan is in
   const getGroupCount = () => {
@@ -135,17 +146,29 @@ const PlanCard = ({
           <Typography variant="h6">{plan.plan_name}</Typography>
           <Box>
             <Tooltip title="Edit plan">
-              <IconButton 
-                size="small" 
+              <IconButton
+                size="small"
                 onClick={() => onEditPlan(plan.id)}
                 sx={{ mr: 1 }}
               >
                 <EditIcon fontSize="small" />
               </IconButton>
             </Tooltip>
+            <Tooltip title="Copy or move to another group">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={handleCloneClick}
+                  disabled={otherGroups.length === 0}
+                  sx={{ mr: 1 }}
+                >
+                  <ContentCopyIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
             <Tooltip title="Delete plan">
-              <IconButton 
-                size="small" 
+              <IconButton
+                size="small"
                 onClick={() => onDeletePlan(Number(plan.id), currentGroup)}
               >
                 <DeleteIcon fontSize="small" />
@@ -153,19 +176,23 @@ const PlanCard = ({
             </Tooltip>
           </Box>
         </Box>
-        
+
         <Menu
           anchorEl={anchorEl}
           open={Boolean(anchorEl)}
           onClose={() => setAnchorEl(null)}
         >
-          {availableGroups.map((group) => (
-            <MenuItem
-              key={group}
-              onClick={() => handleCloneToGroup(group)}
-              disabled={group === currentGroup}
-            >
-              {groupTags[group] ? `Copy to ${groupTags[group]} (Group ${group})` : `Copy to Group ${group}`}
+          <ListSubheader>Move to</ListSubheader>
+          {otherGroups.map((group) => (
+            <MenuItem key={`move-${group}`} onClick={() => handleMoveToGroup(group)}>
+              {displayGroupName(group)}
+            </MenuItem>
+          ))}
+          <Divider />
+          <ListSubheader>Copy to</ListSubheader>
+          {otherGroups.map((group) => (
+            <MenuItem key={`copy-${group}`} onClick={() => handleCloneToGroup(group)}>
+              {displayGroupName(group)}
             </MenuItem>
           ))}
         </Menu>
@@ -205,9 +232,9 @@ const PlanCards = ({
   onEditPlan, 
   onUpdatePlan, 
   onClonePlan,
+  onMovePlan,
   onDeletePlan,
-  availableGroups, 
-  groupTags = {},
+  availableGroups,
   currentGroup = "Ungrouped"
 }) => {
   // Use the provided currentGroup directly
@@ -394,10 +421,10 @@ const PlanCards = ({
                     onEditPlan={onEditPlan}
                     onUpdatePlan={onUpdatePlan}
                     onClonePlan={onClonePlan}
+                    onMovePlan={onMovePlan}
                     onDeletePlan={onDeletePlan}
                     availableGroups={availableGroups}
                     currentGroup={effectiveGroup}
-                    groupTags={groupTags}
                   />
                 </Grid>
               ))}

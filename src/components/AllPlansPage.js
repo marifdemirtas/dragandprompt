@@ -13,8 +13,7 @@ import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import LabelIcon from '@mui/icons-material/Label';
-import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
+import { displayGroupName } from '../utils/groupName';
 
 const AllPlansPage = ({ 
   plans, 
@@ -29,8 +28,7 @@ const AllPlansPage = ({
   onTabChange, 
   draggedOver,
   onDeletePlan,
-  groupTags = {},
-  onEditTag,
+  onRenameGroup,
   onCreateGroup,
   onAddPlan
 }) => {
@@ -188,48 +186,16 @@ const AllPlansPage = ({
                       key={group}
                       label={
                         <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                          <Box 
-                            sx={{ 
-                              px: 1.5,
-                              py: 0.5,
-                              borderRadius: 1,
-                              mr: 1,
-                              '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.04)' }
-                            }}
-                            onClick={(e) => {
-                              // Don't stop propagation - let click go through to the Tab
-                              // But mark event as handled to prevent tag editing
-                              e.preventDefault();
-                            }}
-                          >
-                            {groupTags[group] ? (
-                              groupTags[group]
-                            ) : (
-                              `Group ${group}`
-                            )}
+                          <Box sx={{ px: 1.5, py: 0.5, borderRadius: 1, mr: 1 }}>
+                            {displayGroupName(group)}
                           </Box>
-                          
-                          {!groupTags[group] && onEditTag && (
-                            <Tooltip title="Add tag">
+                          {onRenameGroup && (
+                            <Tooltip title="Rename group">
                               <IconButton
                                 size="small"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  onEditTag(group);
-                                }}
-                                sx={{ width: 20, height: 20 }}
-                              >
-                                <LabelIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          )}
-                          {groupTags[group] && onEditTag && (
-                            <Tooltip title="Edit tag">
-                              <IconButton
-                                size="small"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onEditTag(group);
+                                  onRenameGroup(group);
                                 }}
                                 sx={{ width: 20, height: 20 }}
                               >
@@ -336,7 +302,7 @@ const AllPlansPage = ({
                           {plan.groupAssociations.map((assoc, idx) => (
                             <Chip 
                               key={idx}
-                              label={`${assoc.group} `}
+                              label={displayGroupName(assoc.group)}
                               size="small"
                               color="primary"
                               variant="outlined"
@@ -399,7 +365,7 @@ const AllPlansPage = ({
                   {selectedPlan.groupAssociations.map((assoc, idx) => (
                     <ListItem key={idx}>
                       <ListItemText 
-                        primary={`Group: ${assoc.group}`} 
+                        primary={displayGroupName(assoc.group)}
                         secondary={
                           <TextField
                             label="Order"
@@ -448,7 +414,7 @@ const AllPlansPage = ({
                     >
                       {availableGroups.map(group => (
                         <MenuItem key={group} value={group}>
-                          {group}
+                          {displayGroupName(group)}
                         </MenuItem>
                       ))}
                     </Select>

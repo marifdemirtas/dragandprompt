@@ -8,20 +8,27 @@ import {
   TextField
 } from "@mui/material";
 
+// The key is stored as "API_KEY|TARGET_URI" in localStorage; this dialog
+// splits it into two labeled fields so users don't have to know the format.
 const LLMKeyModal = ({ open, onClose, onSave, initialKey = "" }) => {
-  const [apiKey, setApiKey] = useState(initialKey);
+  const [initialApiKey = "", initialTargetUri = ""] = initialKey.split("|");
+  const [apiKey, setApiKey] = useState(initialApiKey);
+  const [targetUri, setTargetUri] = useState(initialTargetUri);
 
-  // Update apiKey when initialKey changes
   useEffect(() => {
-    setApiKey(initialKey);
+    const [key = "", uri = ""] = initialKey.split("|");
+    setApiKey(key);
+    setTargetUri(uri);
   }, [initialKey]);
 
   const handleSave = () => {
-    onSave(apiKey);
+    onSave(`${apiKey}|${targetUri}`);
   };
 
   const handleCancel = () => {
-    setApiKey(initialKey); // Reset to initial value
+    const [key = "", uri = ""] = initialKey.split("|");
+    setApiKey(key);
+    setTargetUri(uri);
     onClose();
   };
 
@@ -29,28 +36,36 @@ const LLMKeyModal = ({ open, onClose, onSave, initialKey = "" }) => {
     <Dialog open={open} onClose={handleCancel}>
       <DialogTitle>Enter LLM API Key</DialogTitle>
       <DialogContent sx={{ pb: 0 }}>
-        Enter your Azure OpenAI API key and endpoint, separated by a pipe (|).
-        Example: sk-1234567890|https://your-endpoint.openai.azure.com
+        Enter your LLM API key and the endpoint it should call.
       </DialogContent>
       <DialogContent>
         <TextField
           autoFocus
           margin="dense"
-          label="LLM API Key"
+          label="API Key"
           type="password"
           fullWidth
           variant="outlined"
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
         />
+        <TextField
+          margin="dense"
+          label="Endpoint URI"
+          fullWidth
+          variant="outlined"
+          placeholder="https://your-endpoint.openai.azure.com"
+          value={targetUri}
+          onChange={(e) => setTargetUri(e.target.value)}
+        />
       </DialogContent>
       <DialogActions>
         <Button onClick={handleCancel}>Cancel</Button>
-        <Button 
-          onClick={handleSave} 
-          variant="contained" 
+        <Button
+          onClick={handleSave}
+          variant="contained"
           color="primary"
-          disabled={!apiKey}
+          disabled={!apiKey || !targetUri}
         >
           Save
         </Button>
@@ -59,4 +74,4 @@ const LLMKeyModal = ({ open, onClose, onSave, initialKey = "" }) => {
   );
 };
 
-export default LLMKeyModal; 
+export default LLMKeyModal;
