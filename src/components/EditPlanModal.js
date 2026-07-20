@@ -459,21 +459,28 @@ const EditPlanModal = ({ plan, onSave, onClose, onNotify }) => {
             />
           ) : (
             <>
-              <Typography variant="h6" sx={{ flex: 1 }}>
-                {editedPlan.plan_name}
-              </Typography>
-              <IconButton 
-                size="small" 
-                onClick={() => setIsEditingName(true)}
-                sx={{ ml: 1 }}
-              >
-                <EditIcon fontSize="small" />
-              </IconButton>
+              <Box sx={{ flex: 1 }}>
+                <Typography variant="h6">
+                  {editedPlan.plan_name}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {editedPlan.isTest ? 'Test page' : 'Programming plan'} — changes apply when you save
+                </Typography>
+              </Box>
+              <Tooltip title="Rename plan">
+                <IconButton
+                  size="small"
+                  onClick={() => setIsEditingName(true)}
+                  sx={{ ml: 1 }}
+                >
+                  <EditIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
             </>
           )}
         </Box>
       </DialogTitle>
-      <DialogContent>
+      <DialogContent dividers>
         <TextField
           label="Goal"
           fullWidth

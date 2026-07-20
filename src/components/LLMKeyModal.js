@@ -3,9 +3,11 @@ import {
   Dialog,
   DialogTitle,
   DialogContent,
+  DialogContentText,
   DialogActions,
   Button,
-  TextField
+  TextField,
+  Typography
 } from "@mui/material";
 
 // The key is stored as "API_KEY|TARGET_URI" in localStorage; this dialog
@@ -34,11 +36,16 @@ const LLMKeyModal = ({ open, onClose, onSave, initialKey = "" }) => {
 
   return (
     <Dialog open={open} onClose={handleCancel}>
-      <DialogTitle>Enter LLM API Key</DialogTitle>
-      <DialogContent sx={{ pb: 0 }}>
-        Enter your LLM API key and the endpoint it should call.
-      </DialogContent>
-      <DialogContent>
+      <DialogTitle>
+        LLM API Key
+        <Typography variant="caption" color="text.secondary" component="div">
+          Used for question and preamble suggestions
+        </Typography>
+      </DialogTitle>
+      <DialogContent dividers>
+        <DialogContentText sx={{ mb: 1.5 }}>
+          Enter your LLM API key and the endpoint it should call.
+        </DialogContentText>
         <TextField
           autoFocus
           margin="dense"

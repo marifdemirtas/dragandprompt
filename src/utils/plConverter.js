@@ -379,7 +379,19 @@ const buildPLManifest = (plans) => {
   return entries;
 };
 
-const buildAssessmentLayout = (manifest) => {
+export const DEFAULT_ASSESSMENT_ID = 'assessment1';
+
+// Assessment ids become directory names in the PL course repo, so restrict
+// them to filesystem-safe characters.
+const normalizeAssessmentId = (name) => {
+  const cleaned = String(name || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return cleaned || DEFAULT_ASSESSMENT_ID;
+};
+
+const buildAssessmentLayout = (manifest, assessmentId = DEFAULT_ASSESSMENT_ID) => {
   const orderedGroups = [];
   (manifest || []).forEach((entry) => {
     if (entry.group === 'Overview') return;
@@ -394,11 +406,11 @@ const buildAssessmentLayout = (manifest) => {
 
   const groupToAssessment = new Map();
   orderedGroups.forEach((groupName) => {
-    groupToAssessment.set(groupName, 'assessment1');
+    groupToAssessment.set(groupName, assessmentId);
   });
 
   if (!groupToAssessment.has('Overview')) {
-    groupToAssessment.set('Overview', 'assessment1');
+    groupToAssessment.set('Overview', assessmentId);
   }
 
   const primaryGroup = orderedGroups[0] || 'Overview';
@@ -406,14 +418,14 @@ const buildAssessmentLayout = (manifest) => {
   return {
     groupToAssessment,
     primaryGroup,
-    assessmentPrefixForGroup: (groupName) => `pfp/${groupToAssessment.get(groupName) || 'assessment1'}`,
+    assessmentPrefixForGroup: (groupName) => `pfp/${groupToAssessment.get(groupName) || assessmentId}`,
   };
 };
 
 // The former index/outline page, repurposed: an instructor-facing guide that
 // summarizes the package and collects everything the instructor still needs
 // to edit. It is excluded from the student assessment zones.
-const buildInstructorGuideHtml = (plans) => {
+const buildInstructorGuideHtml = (plans, assessmentId = DEFAULT_ASSESSMENT_ID) => {
   const allPlans = plans || [];
   const regular = allPlans.filter((p) => !p.isTest);
   const tests = allPlans.filter((p) => p.isTest);
@@ -431,7 +443,7 @@ const buildInstructorGuideHtml = (plans) => {
       '<ul>' +
       '<li>Add the content to your course: copy the <code>questions/pfp/</code> folder into your ' +
       "course repo's <code>questions/</code> directory, then either (a) copy the <code>zones</code> " +
-      'array from the generated <code>assessments/pfp/assessment1/infoAssessment.json</code> into an ' +
+      `array from the generated <code>assessments/pfp/${assessmentId}/infoAssessment.json</code> into an ` +
       'existing assessment of yours, or (b) use the generated file as a new assessment &mdash; in that ' +
       'case set its <code>module</code> (currently <code>WeekX</code>), <code>set</code>, and ' +
       '<code>accessControl</code> fields.</li>' +
@@ -450,7 +462,7 @@ const buildInstructorGuideHtml = (plans) => {
   let overview = '## Package contents\n\n';
   overview +=
     'The package contains integrated group pages, plan pages, and individual questions, ' +
-    'organized under `questions/pfp/assessment1/`.\n';
+    `organized under \`questions/pfp/${assessmentId}/\`.\n`;
   if (groups.length) {
     overview += '\n### Groups\n';
     groups.forEach((g) => {
@@ -641,7 +653,7 @@ const SUBMISSION_PANEL_HTML =
   '    <pl-file-preview></pl-file-preview>\n' +
   '</pl-submission-panel>\n';
 
-const buildPageFiles = (entry, plans, cachedExamples = null) => {
+const buildPageFiles = (entry, plans, cachedExamples = null, assessmentId = DEFAULT_ASSESSMENT_ID) => {
   let title = 'Page';
   let panelHtml = '';
   let topic = entry.group || 'Programming Plans';
@@ -649,7 +661,7 @@ const buildPageFiles = (entry, plans, cachedExamples = null) => {
 
   if (entry.pageType === 'index') {
     title = 'Instructor Guide';
-    panelHtml = buildInstructorGuideHtml(plans);
+    panelHtml = buildInstructorGuideHtml(plans, assessmentId);
     topic = 'Overview';
     tags.push('instructor-guide');
   } else if (entry.pageType === 'integrated') {
@@ -955,16 +967,16 @@ const buildOpenEndedCode = (question, title, topic, tags) => {
 // The instructor guide is excluded from the student-facing assessment.
 // ---------------------------------------------------------------------------
 
-export const buildAssessments = (plans) => {
+export const buildAssessments = (plans, assessmentName = DEFAULT_ASSESSMENT_ID) => {
   const manifest = buildPLManifest(plans);
-  const assessmentLayout = buildAssessmentLayout(manifest);
+  const assessmentLayout = buildAssessmentLayout(manifest, normalizeAssessmentId(assessmentName));
   const assessmentMap = new Map();
 
   manifest.forEach((entry) => {
     if (entry.kind === 'page' && entry.pageType === 'index') return;
 
     const groupName = entry.group === 'Overview' ? assessmentLayout.primaryGroup : entry.group;
-    const assessmentId = assessmentLayout.groupToAssessment.get(groupName) || 'assessment1';
+    const assessmentId = assessmentLayout.groupToAssessment.get(groupName) || DEFAULT_ASSESSMENT_ID;
 
     if (!assessmentMap.has(assessmentId)) {
       assessmentMap.set(assessmentId, {
@@ -1013,10 +1025,11 @@ export const buildAssessments = (plans) => {
 // Returns { path: content } where path is relative to the zip root.
 // ---------------------------------------------------------------------------
 
-export const generatePL = (plans, cachedExamples = null) => {
+export const generatePL = (plans, cachedExamples = null, assessmentName = DEFAULT_ASSESSMENT_ID) => {
   const files = {};
   const manifest = buildPLManifest(plans);
-  const assessmentLayout = buildAssessmentLayout(manifest);
+  const assessmentId = normalizeAssessmentId(assessmentName);
+  const assessmentLayout = buildAssessmentLayout(manifest, assessmentId);
 
   manifest.forEach((entry) => {
     const qid = entry.qid;
@@ -1025,7 +1038,7 @@ export const generatePL = (plans, cachedExamples = null) => {
     let qFiles = null;
 
     if (entry.kind === 'page') {
-      qFiles = buildPageFiles(entry, plans, cachedExamples);
+      qFiles = buildPageFiles(entry, plans, cachedExamples, assessmentId);
     } else {
       const plan = entry.plan;
       const question = entry.question;
@@ -1126,11 +1139,11 @@ const hideLoading = () => {
 // Public entry point: build the PL tree, zip it, and download.
 // ---------------------------------------------------------------------------
 
-export const exportPL = async (plans, llmKey, cachedExamples = null) => {
+export const exportPL = async (plans, llmKey, cachedExamples = null, assessmentName = DEFAULT_ASSESSMENT_ID) => {
   try {
     showLoading('Generating PrairieLearn questions...');
 
-    const plFiles = generatePL(plans, cachedExamples);
+    const plFiles = generatePL(plans, cachedExamples, assessmentName);
 
     showLoading('Creating zip file...');
 
@@ -1140,7 +1153,7 @@ export const exportPL = async (plans, llmKey, cachedExamples = null) => {
       zip.file(path, content);
     });
 
-    buildAssessments(plans).forEach(({ assessmentId, title, zones }, i) => {
+    buildAssessments(plans, assessmentName).forEach(({ assessmentId, title, zones }, i) => {
       zip.file(
         `assessments/pfp/${assessmentId}/infoAssessment.json`,
         buildInfoAssessment(title, zones, i + 1)

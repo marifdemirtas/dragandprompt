@@ -1,0 +1,405 @@
+[
+  {
+    "id": 0,
+    "plan_name": "Compute an Average",
+    "isTest": false,
+    "goal": "Calculate the average of a list of numbers, handling the empty case",
+    "group": "Working with Lists",
+    "order": 0,
+    "groupAssociations": [{ "group": "Working with Lists", "order": 0 }],
+    "code_template": {
+      "lines": [
+        "def average(@@values@@):",
+        "    if len(@@values@@) == 0:",
+        "        return @@default_value@@",
+        "    return sum(@@values@@) / len(@@values@@)"
+      ],
+      "changeable_areas": {
+        "values": ["scores", "temperatures", "prices"],
+        "default_value": ["0", "0.0", "None"]
+      },
+      "changeable_areas_annotations": {
+        "values": "The list of numbers to average.",
+        "default_value": "What to return when the list is empty."
+      },
+      "changeable_areas_colors": {
+        "values": "#d9eaff",
+        "default_value": "#ffd9a8"
+      }
+    },
+    "plan_metadata": {
+      "description": "A reusable pattern for computing the mean of a list while guarding against division by zero.",
+      "usage": "Use this plan whenever you need a single summary number for a list of measurements.",
+      "instruction": "Pick the list you want to summarize, then decide what a sensible answer is when there is no data at all."
+    },
+    "questions": [
+      {
+        "type": "MCQ",
+        "question_id": "MCQ_1",
+        "stem": "A gradebook stores quiz scores in a list called scores. What does average(scores) return when scores is [80, 90, 100]?",
+        "correct": "90.0",
+        "distractors": ["270", "90", "An error, because lists cannot be divided"],
+        "feedback": [
+          "270 is the sum of the scores — the plan divides that sum by the number of scores.",
+          "Close! Division in Python 3 always produces a float, so the result is 90.0, not the integer 90.",
+          "The plan divides sum(values) by len(values), which are both plain numbers — no error occurs."
+        ]
+      },
+      {
+        "type": "Fill in the Blank",
+        "question_id": "Fill in the Blank_1",
+        "stem": "Which changeable area decides what the function returns when there is no data in the list?",
+        "area": "default_value"
+      },
+      {
+        "type": "True/False",
+        "question_id": "True/False_1",
+        "stem": "Without the len(values) == 0 check, calling average([]) would raise a ZeroDivisionError.",
+        "label": "True",
+        "feedback": "sum([]) is 0 and len([]) is 0, so the last line would compute 0 / 0 — exactly the error the guard prevents."
+      }
+    ]
+  },
+  {
+    "id": 1,
+    "plan_name": "Filter a List",
+    "isTest": false,
+    "goal": "Build a new list containing only the items that pass a condition",
+    "group": "Working with Lists",
+    "order": 1,
+    "groupAssociations": [{ "group": "Working with Lists", "order": 1 }],
+    "code_template": {
+      "lines": [
+        "@@result@@ = []",
+        "for @@item@@ in @@source@@:",
+        "    if @@condition@@:",
+        "        @@result@@.append(@@item@@)"
+      ],
+      "changeable_areas": {
+        "result": ["passing", "warm_days", "discounted"],
+        "item": ["score", "temp", "price"],
+        "source": ["scores", "temperatures", "prices"],
+        "condition": ["score >= 60", "temp > 25", "price < 10"]
+      },
+      "changeable_areas_annotations": {
+        "result": "The new list that collects the items that pass.",
+        "item": "The name given to each element in turn.",
+        "source": "The list being filtered.",
+        "condition": "The test an item must pass to be kept."
+      },
+      "changeable_areas_colors": {
+        "result": "#d9f7d9",
+        "item": "#d9eaff",
+        "source": "#d9eaff",
+        "condition": "#ffd9a8"
+      }
+    },
+    "plan_metadata": {
+      "description": "The accumulate-if pattern: start with an empty list and append only the items that pass a test.",
+      "usage": "Use this plan when you need a subset of a list rather than a single summary value.",
+      "instruction": "Choose the source list, name the loop variable after one element of it, and write the condition in terms of that variable."
+    },
+    "questions": [
+      {
+        "type": "Parsons Problem",
+        "question_id": "Parsons Problem_1",
+        "stem": "Arrange the lines to build a list of passing scores (60 or higher) from the list scores.",
+        "blocks": [
+          { "text": "passing = []", "isDistractor": false },
+          { "text": "for score in scores:", "isDistractor": false },
+          { "text": "    if score >= 60:", "isDistractor": false },
+          { "text": "        passing.append(score)", "isDistractor": false },
+          { "text": "        passing.add(score)", "isDistractor": true }
+        ],
+        "correctOrder": [0, 1, 2, 3]
+      },
+      {
+        "type": "Clickable Areas",
+        "question_id": "Clickable Areas_1",
+        "stem": "You adapted this plan to collect passing scores. Click every area you would need to change so it collects warm days (over 25 degrees) from the list temperatures instead.",
+        "areas": ["result", "item", "source", "condition"]
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "plan_name": "Count Occurrences",
+    "isTest": false,
+    "goal": "Tally how many times each distinct item appears in a list",
+    "group": "Working with Lists",
+    "order": 2,
+    "groupAssociations": [{ "group": "Working with Lists", "order": 2 }],
+    "code_template": {
+      "lines": [
+        "@@counts@@ = {}",
+        "for @@item@@ in @@source@@:",
+        "    @@counts@@[@@item@@] = @@counts@@.get(@@item@@, 0) + 1"
+      ],
+      "changeable_areas": {
+        "counts": ["vote_counts", "letter_counts"],
+        "item": ["vote", "letter"],
+        "source": ["votes", "letters"]
+      },
+      "changeable_areas_annotations": {
+        "counts": "The dictionary mapping each item to its tally.",
+        "item": "The name given to each element in turn.",
+        "source": "The list whose items are being counted."
+      },
+      "changeable_areas_colors": {
+        "counts": "#d9f7d9",
+        "item": "#d9eaff",
+        "source": "#d9eaff"
+      }
+    },
+    "plan_metadata": {
+      "description": "The counting-dictionary pattern, using dict.get with a default so new keys start at zero.",
+      "usage": "Use this plan to turn a list with repeats into a summary of how often each value occurs.",
+      "instruction": "The .get(item, 0) call is the heart of the plan — it makes the first occurrence of every item start from 0 instead of raising an error."
+    },
+    "questions": [
+      {
+        "type": "MCQ",
+        "question_id": "MCQ_1",
+        "stem": "In vote_counts.get(vote, 0) + 1, what is the role of the 0?",
+        "correct": "It is the value used when vote is not yet a key in the dictionary",
+        "distractors": [
+          "It resets the count of vote back to zero on every loop iteration",
+          "It is the position of the first element in the list"
+        ],
+        "feedback": [
+          "If it reset the count each time, every tally would end up as 1. The 0 is only used the first time a value appears.",
+          "dict.get takes a key and a default value — it has nothing to do with list positions."
+        ]
+      },
+      {
+        "type": "True/False",
+        "question_id": "True/False_1",
+        "stem": "The line counts[item] = counts.get(item, 0) + 1 raises a KeyError the first time an item is seen.",
+        "label": "False",
+        "feedback": "That is exactly what .get prevents: when the key is missing it returns the default 0 instead of raising KeyError."
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "plan_name": "Normalize Text",
+    "isTest": false,
+    "goal": "Clean up a raw string so different spellings of the same word match",
+    "group": "Text Processing",
+    "order": 0,
+    "groupAssociations": [{ "group": "Text Processing", "order": 0 }],
+    "code_template": {
+      "lines": [
+        "@@clean@@ = @@raw@@.strip().lower()",
+        "@@clean@@ = @@clean@@.replace(@@old@@, @@new@@)"
+      ],
+      "changeable_areas": {
+        "raw": ["comment", "headline"],
+        "clean": ["clean_comment", "clean_headline"],
+        "old": ["\"!\"", "\"?\""],
+        "new": ["\"\""]
+      },
+      "changeable_areas_annotations": {
+        "raw": "The messy input string.",
+        "clean": "The normalized result.",
+        "old": "The substring to remove or replace.",
+        "new": "What to replace it with — an empty string deletes it."
+      },
+      "changeable_areas_colors": {
+        "raw": "#d9eaff",
+        "clean": "#d9f7d9",
+        "old": "#ffd9a8",
+        "new": "#ffd9a8"
+      }
+    },
+    "plan_metadata": {
+      "description": "A normalization pipeline: trim whitespace, lowercase, then strip unwanted characters.",
+      "usage": "Use this plan before comparing or counting strings that come from user input.",
+      "instruction": "Chain the steps on one line where possible; use replace with an empty string to delete characters."
+    },
+    "questions": [
+      {
+        "type": "MCQ",
+        "question_id": "MCQ_1",
+        "stem": "What does \"  Hello There  \".strip().lower() evaluate to?",
+        "correct": "\"hello there\"",
+        "distractors": ["\"hellothere\"", "\"  hello there  \"", "\"HELLO THERE\""],
+        "feedback": [
+          "strip() only removes whitespace from the two ends of the string — the space between words stays.",
+          "strip() runs first and removes the leading and trailing spaces before lower() is applied.",
+          "lower() converts every letter to lowercase, not uppercase."
+        ]
+      },
+      {
+        "type": "Fill in the Blank",
+        "question_id": "Fill in the Blank_1",
+        "stem": "Which changeable area holds the punctuation you want to strip out of the text?",
+        "area": "old"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "plan_name": "Word Frequencies",
+    "isTest": false,
+    "goal": "Split a text into words and tally how often each word appears",
+    "group": "Text Processing",
+    "order": 1,
+    "groupAssociations": [{ "group": "Text Processing", "order": 1 }],
+    "code_template": {
+      "lines": [
+        "@@words@@ = @@text@@.split()",
+        "@@freq@@ = {}",
+        "for @@word@@ in @@words@@:",
+        "    @@freq@@[@@word@@] = @@freq@@.get(@@word@@, 0) + 1"
+      ],
+      "changeable_areas": {
+        "text": ["speech", "review"],
+        "words": ["speech_words", "review_words"],
+        "freq": ["word_freq", "term_counts"],
+        "word": ["word", "term"]
+      },
+      "changeable_areas_annotations": {
+        "text": "The full text to analyze.",
+        "words": "The list of individual words after splitting.",
+        "freq": "The dictionary mapping each word to its count.",
+        "word": "The name given to each word in turn."
+      },
+      "changeable_areas_colors": {
+        "text": "#d9eaff",
+        "words": "#d9f7d9",
+        "freq": "#d9f7d9",
+        "word": "#d9eaff"
+      }
+    },
+    "plan_metadata": {
+      "description": "Combines the splitting step with the counting-dictionary pattern from the Count Occurrences plan.",
+      "usage": "Use this plan as the first step of any simple text analysis, such as finding the most common words.",
+      "instruction": "split() with no arguments handles repeated spaces and newlines for free — normalize the text first if case should not matter."
+    },
+    "questions": [
+      {
+        "type": "Parsons Problem",
+        "question_id": "Parsons Problem_1",
+        "stem": "Arrange the lines to count how often each word appears in the string review.",
+        "blocks": [
+          { "text": "review_words = review.split()", "isDistractor": false },
+          { "text": "word_freq = {}", "isDistractor": false },
+          { "text": "for word in review_words:", "isDistractor": false },
+          { "text": "    word_freq[word] = word_freq.get(word, 0) + 1", "isDistractor": false },
+          { "text": "    word_freq[word] = word_freq[word] + 1", "isDistractor": true }
+        ],
+        "correctOrder": [0, 1, 2, 3]
+      },
+      {
+        "type": "Clickable Areas",
+        "question_id": "Clickable Areas_1",
+        "stem": "Click the two areas that name dictionaries or lists created by this plan (rather than data it starts from).",
+        "areas": ["words", "freq"]
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "plan_name": "Read a CSV Line",
+    "isTest": false,
+    "goal": "Split one line of comma-separated data into its individual fields",
+    "group": "Ungrouped",
+    "order": 0,
+    "groupAssociations": [],
+    "code_template": {
+      "lines": [
+        "@@fields@@ = @@line@@.split(@@separator@@)"
+      ],
+      "changeable_areas": {
+        "fields": ["fields", "columns"],
+        "line": ["row", "record"],
+        "separator": ["\",\"", "\";\"", "\"\\t\""]
+      },
+      "changeable_areas_annotations": {
+        "fields": "The resulting list of field values.",
+        "line": "One line of the data file.",
+        "separator": "The character that separates fields in this file."
+      },
+      "changeable_areas_colors": {
+        "fields": "#d9f7d9",
+        "line": "#d9eaff",
+        "separator": "#ffd9a8"
+      }
+    },
+    "plan_metadata": {
+      "description": "The simplest possible structured-data reader: split a delimited line into a list of strings.",
+      "usage": "Use this plan for quick scripts; switch to the csv module when fields can contain quoted separators.",
+      "instruction": "Check the file to see which separator it actually uses before assuming a comma."
+    },
+    "questions": [
+      {
+        "type": "MCQ",
+        "question_id": "MCQ_1",
+        "stem": "row is \"Ada,Lovelace,1815\". What is row.split(\",\")[1]?",
+        "correct": "\"Lovelace\"",
+        "distractors": ["\"Ada\"", "\"1815\"", "\",\""],
+        "feedback": [
+          "\"Ada\" is at index 0 — list indices start at zero.",
+          "\"1815\" is at index 2, the third field.",
+          "The separator itself is removed by split — it never appears in the result."
+        ]
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "plan_name": "Practice: Text Statistics",
+    "isTest": true,
+    "group": "Tests",
+    "goal": "Exercise Page",
+    "order": 0,
+    "groupAssociations": [{ "group": "Tests", "order": 0 }],
+    "preamble": "Your school newspaper wants a quick report on the articles it publishes: how long they are, which words come up most, and whether the headlines are getting longer over time.\n\nIn this exercise page you will combine the plans you have practiced — normalizing text, splitting it into words, counting occurrences, and averaging numbers — to build small pieces of that report. Read each question carefully: some ask you to predict what code does, and some ask you to write the code yourself.",
+    "reference": "def word_count(text):\n    words = text.split()\n    freq = {}\n    for word in words:\n        freq[word] = freq.get(word, 0) + 1\n    return freq\n\ndef longest_word(text):\n    words = text.split()\n    longest = words[0]\n    for word in words:\n        if len(word) > len(longest):\n            longest = word\n    return longest",
+    "code_template": {
+      "lines": [],
+      "changeable_areas": {},
+      "changeable_areas_annotations": {},
+      "changeable_areas_colors": {}
+    },
+    "questions": [
+      {
+        "type": "MCQ",
+        "question_id": "MCQ_1",
+        "stem": "An editor wants one number describing how long headlines are on average. Which pair of plans would you combine?",
+        "correct": "Split each headline into words, then average the word counts",
+        "distractors": [
+          "Count word occurrences, then filter the list",
+          "Normalize the text, then read it as a CSV line"
+        ],
+        "feedback": [
+          "Counting occurrences tells you which words repeat — it does not measure headline length.",
+          "Normalizing helps compare words, but a headline is not comma-separated data."
+        ]
+      },
+      {
+        "type": "True/False",
+        "question_id": "True/False_1",
+        "stem": "If you want \"Cats\" and \"cats\" to be counted as the same word, you should normalize the text before counting frequencies.",
+        "label": "True",
+        "feedback": "Counting happens on exact string keys, so \"Cats\" and \"cats\" would otherwise be two different entries in the dictionary."
+      },
+      {
+        "type": "Active Code",
+        "question_id": "Active Code_1",
+        "stem": "Complete the function word_count(text) so it returns a dictionary mapping each word in text to the number of times it appears. Use the counting-dictionary plan.",
+        "initialCode": "def word_count(text):\n    words = text.split()\n    freq = {}\n    # add the counting loop here\n    return freq",
+        "solutionCode": "def word_count(text):\n    words = text.split()\n    freq = {}\n    for word in words:\n        freq[word] = freq.get(word, 0) + 1\n    return freq",
+        "testCases": "word_count('the cat and the hat') -> {'the': 2, 'cat': 1, 'and': 1, 'hat': 1}\nword_count('go go go') -> {'go': 3}"
+      },
+      {
+        "type": "Open-Ended Code",
+        "question_id": "Open-Ended Code_1",
+        "stem": "Write a function longest_word(text) that returns the longest word in text. If several words tie for longest, return the first of them.",
+        "initialCode": "def longest_word(text):\n    words = text.split()\n    # your code here\n",
+        "testCases": "longest_word('a bb ccc') -> 'ccc'\nlongest_word('the quick brown fox') -> 'quick'"
+      }
+    ]
+  }
+]

@@ -79,7 +79,7 @@ const AddPlanModal = ({ open, onClose, onSave, availableGroups = [], defaultGrou
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
       <DialogTitle>Add New Plan</DialogTitle>
-      <DialogContent>
+      <DialogContent dividers>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           Create a new programming plan and start with a goal, group, and optional starter template.
         </Typography>
@@ -96,11 +96,11 @@ const AddPlanModal = ({ open, onClose, onSave, availableGroups = [], defaultGrou
           </Grid>
           <Grid item xs={12} md={6}>
             <TextField
-              label="Group"
+              label="Example"
               fullWidth
               value={group}
               onChange={(event) => setGroup(event.target.value)}
-              helperText={availableGroups.length ? `Existing groups: ${availableGroups.join(", ")}` : "Plans in new groups will create that group automatically."}
+              helperText={availableGroups.length ? `Existing examples: ${availableGroups.join(", ")}` : "Naming a new example here will create it automatically."}
             />
           </Grid>
           <Grid item xs={12}>

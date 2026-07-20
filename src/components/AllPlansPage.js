@@ -124,7 +124,7 @@ const AllPlansPage = ({
               sx={{ mr: 2 }}
               onClick={onClose}
             >
-              Back to Groups
+              Back to Examples
             </Button>
             <Typography variant="h5" component="h2">
               All Plans
@@ -165,7 +165,7 @@ const AllPlansPage = ({
           {availableGroups.length > 0 ? (
             <>
               <Typography variant="subtitle1" sx={{ mb: 1 }}>
-                Drag plans to these groups:
+                Drag plans to these integrated examples:
               </Typography>
               <Box sx={{ 
                 borderBottom: 1, 
@@ -185,13 +185,21 @@ const AllPlansPage = ({
                     <Tab
                       key={group}
                       label={
-                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                          <Box sx={{ px: 1.5, py: 0.5, borderRadius: 1, mr: 1 }}>
-                            {displayGroupName(group)}
-                          </Box>
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.75,
+                            '& .tab-hover-action': { opacity: 0, transition: 'opacity 0.15s' },
+                            '&:hover .tab-hover-action': { opacity: 1 },
+                            '.Mui-selected & .tab-hover-action': { opacity: 1 },
+                          }}
+                        >
+                          {displayGroupName(group)}
                           {onRenameGroup && (
-                            <Tooltip title="Rename group">
+                            <Tooltip title="Rename integrated example">
                               <IconButton
+                                className="tab-hover-action"
                                 size="small"
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -220,13 +228,13 @@ const AllPlansPage = ({
                 </Tabs>
               </Box>
               <Typography variant="caption" color="text.secondary">
-                Drag a plan card to a group tab above to add it to that group
+                Drag a plan card to an example tab above to add it to that example
               </Typography>
             </>
           ) : (
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 3 }}>
               <Typography variant="subtitle1" sx={{ mb: 2 }}>
-                No groups available. Create a group to organize your plans.
+                No examples available. Create an integrated example to organize your plans.
               </Typography>
               <Button
                 variant="contained"
@@ -234,7 +242,7 @@ const AllPlansPage = ({
                 startIcon={<AddIcon />}
                 onClick={onCreateGroup}
               >
-                Add Group
+                Add Example
               </Button>
             </Box>
           )}
@@ -297,7 +305,7 @@ const AllPlansPage = ({
                     
                     <Box sx={{ mb: 2 }}>
                       <Typography variant="subtitle2" sx={{ mb: 1, display: 'flex', alignItems: 'center' }}>
-                        Groups: {plan.groupAssociations && plan.groupAssociations.length > 0 ? (
+                        Examples: {plan.groupAssociations && plan.groupAssociations.length > 0 ? (
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, ml: 1 }}>
                           {plan.groupAssociations.map((assoc, idx) => (
                             <Chip 
@@ -333,7 +341,7 @@ const AllPlansPage = ({
                         startIcon={<EditIcon />}
                         onClick={() => handleOpenEditGroupModal(plan)}
                       >
-                        Edit Groups
+                        Edit Examples
                       </Button>
                     </Box>
                   </CardContent>
@@ -353,12 +361,12 @@ const AllPlansPage = ({
           fullWidth
         >
           <DialogTitle>
-            Edit Group Associations for {selectedPlan.plan_name}
+            Edit Examples for {selectedPlan.plan_name}
           </DialogTitle>
           <DialogContent>
             <Box sx={{ mb: 3, mt: 2 }}>
               <Typography variant="subtitle1" gutterBottom>
-                Current Associations
+                Currently part of
               </Typography>
               {selectedPlan.groupAssociations && selectedPlan.groupAssociations.length > 0 ? (
                 <List>
@@ -391,22 +399,22 @@ const AllPlansPage = ({
                 </List>
               ) : (
                 <Typography variant="body2" color="text.secondary">
-                  No group associations yet
+                  Not part of any example yet
                 </Typography>
               )}
             </Box>
 
             <Box sx={{ mt: 3, p: 2, bgcolor: 'background.paper', borderRadius: 1 }}>
               <Typography variant="subtitle1" gutterBottom>
-                Add New Association
+                Add to an example
               </Typography>
               <Grid container spacing={2} alignItems="center">
                 <Grid item xs={6}>
                   <FormControl fullWidth size="small">
-                    <InputLabel>Group</InputLabel>
+                    <InputLabel>Example</InputLabel>
                     <Select
                       value={newGroupAssociation.group}
-                      label="Group"
+                      label="Example"
                       onChange={(e) => setNewGroupAssociation({
                         ...newGroupAssociation,
                         group: e.target.value

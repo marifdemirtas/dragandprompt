@@ -6,11 +6,23 @@ import App from './App';
 import reportWebVitals from './reportWebVitals';
 
 // Compact form density across the app; individual fields can still opt into
-// size="medium" where needed.
+// size="medium" where needed. Buttons and tabs keep their written casing —
+// the default ALL-CAPS reads shouty with this many controls on screen.
 const theme = createTheme({
+  typography: {
+    h5: { fontWeight: 700, letterSpacing: '-0.01em' },
+    h6: { fontWeight: 600 },
+    subtitle1: { fontWeight: 600 },
+    button: { textTransform: 'none', fontWeight: 600 },
+  },
   components: {
     MuiTextField: {
       defaultProps: { size: 'small' },
+    },
+    MuiTab: {
+      styleOverrides: {
+        root: { textTransform: 'none', fontWeight: 500 },
+      },
     },
   },
 });

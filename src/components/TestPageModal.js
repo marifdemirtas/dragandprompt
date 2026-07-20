@@ -165,8 +165,15 @@ Do not include backticks or code blocks in the response.`;
 
   return (
     <Dialog open onClose={onClose} maxWidth="lg" fullWidth>
-      <DialogTitle>Edit Test Page: {editedTest.plan_name}</DialogTitle>
-      <DialogContent>
+      <DialogTitle>
+        <Typography variant="h6" component="div">
+          {editedTest.plan_name}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          Test page — changes apply when you save
+        </Typography>
+      </DialogTitle>
+      <DialogContent dividers>
         <Box sx={{ mb: 4 }}>
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
             <TextField

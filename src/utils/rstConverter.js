@@ -466,14 +466,55 @@ const extractJsonFromResponse = (responseText) => {
     }
   }
 
-  // Validate that the text is actually JSON
+  // Validate that the text is actually JSON; if not, attempt common repairs
   try {
     JSON.parse(jsonText);
   } catch (e) {
-    warnings.push(`Invalid JSON format: ${e.message}`);
+    const repaired = repairJsonText(jsonText);
+    if (repaired !== null) {
+      warnings.push(`Repaired malformed JSON in response (${e.message})`);
+      jsonText = repaired;
+    } else {
+      warnings.push(`Invalid JSON format: ${e.message}`);
+    }
   }
 
   return { jsonText, warnings };
+};
+
+// Try to salvage near-JSON output from the LLM (e.g. a \boxed{...} wrapper,
+// surrounding prose, or invalid escape sequences like "\_"). Returns a
+// parseable string, or null if nothing worked.
+const repairJsonText = (text) => {
+  const candidates = [];
+
+  const boxedMatch = text.match(/\\boxed\s*{\s*([\s\S]*)}/);
+  if (boxedMatch) {
+    candidates.push(boxedMatch[1].trim());
+  }
+
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    candidates.push(text.slice(firstBrace, lastBrace + 1));
+  }
+
+  candidates.push(text);
+
+  for (const candidate of candidates) {
+    // Escape backslashes that don't start a valid JSON escape sequence
+    const variants = [candidate, candidate.replace(/\\(?!["\\/bfnrtu])/g, '\\\\')];
+    for (const variant of variants) {
+      try {
+        JSON.parse(variant);
+        return variant;
+      } catch {
+        // try next variant
+      }
+    }
+  }
+
+  return null;
 };
 
 export const generateContextualExample = async (plans, groupName, llmKey, userContext = '') => {
@@ -513,10 +554,10 @@ Group name: ${groupName}
 Plans to integrate:
 ${plansContext}${contextPrompt}
 
-Your output should be a JSON object with these fields:
-- changeable_areas_mapping: An object where keys are the changeable area names and values are the contextually appropriate replacements
-- contextual_goals: An object mapping each plan name to a more specific, contextualized goal
-- pre_explanation: A detailed explanation of the problem context that will appear above the code. This can include:
+Your output must be a single JSON object with exactly these fields:
+- changeable_areas_mapping: An object where each key is one of the changeable area names listed above (use the exact same names) and each value is a string with the contextually appropriate replacement
+- contextual_goals: An object mapping each plan name (exactly as given above) to a string with a more specific, contextualized goal
+- pre_explanation: A single string with a detailed explanation of the problem context that will appear above the code. This can include:
   * The specific problem or scenario being solved
   * Any example data or setup needed
   * Placeholders for figures using format: image[alt text]
@@ -529,6 +570,18 @@ Your output should be a JSON object with these fields:
     | cell 4     | cell 5     | cell 6    |
     +------------+------------+-----------+
   * Multiple paragraphs if needed
+
+The response must follow this exact structure:
+{
+  "changeable_areas_mapping": {"<area name>": "<replacement string>"},
+  "contextual_goals": {"<plan name>": "<contextualized goal>"},
+  "pre_explanation": "<explanation text>"
+}
+
+Strict output rules:
+- Respond with only the JSON object (optionally inside a \`\`\`json code block). No other text, no commentary, no \\boxed{} wrapper.
+- All values must be plain strings (no nested objects or arrays).
+- Inside strings, escape newlines as \\n and double quotes as \\", and do not use any other backslash escape sequences.
 
 Make sure all the replacements and context are cohesive and make sense together.`;
 

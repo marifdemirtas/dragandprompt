@@ -1,12 +1,11 @@
 import React, { useState } from "react";
 import {
-  Grid, Card, CardContent, Typography, Button, TextField,
+  Grid, Card, CardContent, Typography,
   Menu, MenuItem, IconButton, Tooltip, Box, Chip,
   ListSubheader, Divider
 } from "@mui/material";
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteIcon from '@mui/icons-material/Delete';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import EditIcon from '@mui/icons-material/Edit';
 import { displayGroupName } from '../utils/groupName';
 
@@ -21,88 +20,7 @@ const PlanCard = ({
   availableGroups,
   currentGroup
 }) => {
-  const [groupValue, setGroupValue] = useState(plan.group || "");
-  const [orderValue, setOrderValue] = useState(plan.order || "");
   const [anchorEl, setAnchorEl] = useState(null);
-
-  // Find the association for the current group
-  const getGroupAssociation = () => {
-    if (plan.groupAssociations) {
-      return plan.groupAssociations.find(assoc => assoc.group === currentGroup);
-    }
-    return null;
-  };
-
-  const handleOrderChange = (e) => {
-    const value = e.target.value;
-    if (!/^\d*$/.test(value)) return;
-    setOrderValue(value);
-  };
-
-  const handleOrderKeyDown = (e) => {
-    if (e.key === "Enter") {
-      const order = orderValue === "" ? 0 : parseInt(orderValue, 10);
-      
-      // Update in the groupAssociations array
-      if (plan.groupAssociations) {
-        const updatedAssociations = [...plan.groupAssociations];
-        const index = updatedAssociations.findIndex(assoc => assoc.group === currentGroup);
-        
-        if (index >= 0) {
-          updatedAssociations[index] = { ...updatedAssociations[index], order };
-        } else {
-          updatedAssociations.push({ group: currentGroup, order });
-        }
-        
-        onUpdatePlan(plan.id, { groupAssociations: updatedAssociations, order });
-      } else {
-        // Fallback to legacy behavior
-        onUpdatePlan(plan.id, { order });
-      }
-      
-      e.target.blur();
-    }
-  };
-
-  const handleGroupChange = (e) => {
-    setGroupValue(e.target.value);
-  };
-
-  const handleGroupKeyDown = (e) => {
-    if (e.key === "Enter") {
-      const newGroup = groupValue;
-      
-      // Update the group in the groupAssociations array
-      if (plan.groupAssociations) {
-        const updatedAssociations = [...plan.groupAssociations];
-        const currentIndex = updatedAssociations.findIndex(assoc => assoc.group === currentGroup);
-        
-        if (currentIndex >= 0) {
-          // Replace the current group
-          updatedAssociations[currentIndex] = { 
-            ...updatedAssociations[currentIndex],
-            group: newGroup
-          };
-        } else {
-          // Add a new association if somehow the current group isn't in the array
-          updatedAssociations.push({ 
-            group: newGroup, 
-            order: plan.order || 0 
-          });
-        }
-        
-        onUpdatePlan(plan.id, { 
-          groupAssociations: updatedAssociations,
-          group: newGroup // Keep for backward compatibility
-        });
-      } else {
-        // Fallback to legacy behavior
-        onUpdatePlan(plan.id, { group: newGroup });
-      }
-      
-      e.target.blur();
-    }
-  };
 
   const handleCloneClick = (event) => {
     setAnchorEl(event.currentTarget);
@@ -129,6 +47,9 @@ const PlanCard = ({
     return plan.groupAssociations ? plan.groupAssociations.length : 1;
   };
 
+  const questionCount = plan.questions?.length || 0;
+  const groupCount = getGroupCount();
+
   return (
     <Card
       variant="outlined"
@@ -140,11 +61,21 @@ const PlanCard = ({
           order: plan.order
         }));
       }}
+      sx={{
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        cursor: 'grab',
+        transition: 'box-shadow 0.2s ease-in-out',
+        '&:hover': { boxShadow: 3 },
+      }}
     >
-      <CardContent>
+      <CardContent sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <Typography variant="h6">{plan.plan_name}</Typography>
-          <Box>
+          <Typography variant="subtitle1" sx={{ lineHeight: 1.3, pt: 0.5, pr: 1 }}>
+            {plan.plan_name}
+          </Typography>
+          <Box sx={{ display: 'flex', flexShrink: 0 }}>
             <Tooltip title="Edit plan">
               <IconButton
                 size="small"
@@ -154,7 +85,7 @@ const PlanCard = ({
                 <EditIcon fontSize="small" />
               </IconButton>
             </Tooltip>
-            <Tooltip title="Copy or move to another group">
+            <Tooltip title="Copy or move to another example">
               <span>
                 <IconButton
                   size="small"
@@ -197,31 +128,32 @@ const PlanCard = ({
           ))}
         </Menu>
 
-        <Typography variant="body2" color="text.secondary" sx={{ fontSize: 16 }}>
-          Goal: {plan.goal}
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{
+            mt: 0.5,
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
+          {plan.goal}
         </Typography>
-        <Grid container spacing={2}>
-          {/* <Grid item xs={6}>
-            <TextField
-              label="Group"
-              fullWidth
-              margin="normal"
-              value={currentGroup}
-              onChange={handleGroupChange}
-              onKeyDown={handleGroupKeyDown}
-            />
-          </Grid>
-          <Grid item xs={6}>
-            <TextField
-              label="Order"
-              fullWidth
-              margin="normal"
-              value={getGroupAssociation()?.order ?? plan.order ?? ""}
-              onChange={handleOrderChange}
-              onKeyDown={handleOrderKeyDown}
-            />
-          </Grid> */}
-        </Grid>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 'auto', pt: 1.5 }}>
+          {plan.isTest && (
+            <Chip label="Test page" size="small" color="secondary" variant="outlined" />
+          )}
+          <Chip
+            label={`${questionCount} question${questionCount === 1 ? '' : 's'}`}
+            size="small"
+            variant="outlined"
+          />
+          {groupCount > 1 && (
+            <Chip label={`In ${groupCount} examples`} size="small" variant="outlined" />
+          )}
+        </Box>
       </CardContent>
     </Card>
   );

@@ -11,11 +11,11 @@ import {
   Tab,
   Paper
 } from '@mui/material';
+import { displayGroupName } from '../utils/groupName';
 
 const RSTPreviewDialog = ({ open, onClose, examples = {} }) => {
   const [selectedGroup, setSelectedGroup] = React.useState(0);
   const groups = Object.keys(examples).filter(group => examples[group]?.rstContent);
-  console.log("examples", examples);
   const handleTabChange = (event, newValue) => {
     setSelectedGroup(newValue);
   };
@@ -49,8 +49,13 @@ const RSTPreviewDialog = ({ open, onClose, examples = {} }) => {
         sx: { height: '80vh' }
       }}
     >
-      <DialogTitle>RST Preview</DialogTitle>
-      <DialogContent>
+      <DialogTitle>
+        RST Preview
+        <Typography variant="caption" color="text.secondary" component="div">
+          The exact reStructuredText that will land in the Runestone export
+        </Typography>
+      </DialogTitle>
+      <DialogContent dividers>
         <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
           <Tabs
             value={selectedGroup}
@@ -59,7 +64,7 @@ const RSTPreviewDialog = ({ open, onClose, examples = {} }) => {
             scrollButtons="auto"
           >
             {groups.map((group, index) => (
-              <Tab key={group} label={`Group ${group}`} />
+              <Tab key={group} label={displayGroupName(group)} />
             ))}
           </Tabs>
         </Box>

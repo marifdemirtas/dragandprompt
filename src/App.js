@@ -26,7 +26,7 @@ import { displayGroupName } from './utils/groupName';
 import TestPageModal from "./components/TestPageModal";
 import NameDialog from "./components/NameDialog";
 import ViewListIcon from '@mui/icons-material/ViewList';
-import examplePlans from './data/plans-sql.json';
+import examplePlans from './data/plans-demo.json';
 
 const STORAGE_KEY = 'programming-plans-autosave';
 const LLM_KEY_STORAGE = 'llm-api-key';
@@ -92,7 +92,7 @@ function App() {
   const [generateModalOpen, setGenerateModalOpen] = useState(false);
   const [previewGroup, setPreviewGroup] = useState(null);
   const [addPlanModalOpen, setAddPlanModalOpen] = useState(false);
-  // { mode: 'add-test' | 'add-group' | 'rename-group', group? }
+  // { mode: 'add-test' | 'add-group' | 'rename-group' | 'export-pl', group? }
   const [nameDialog, setNameDialog] = useState(null);
   const [showAllPlansPage, setShowAllPlansPage] = useState(false);
   const [dataMenuAnchor, setDataMenuAnchor] = useState(null);
@@ -121,6 +121,8 @@ function App() {
   useEffect(() => {
     if (Object.keys(cachedExamples).length > 0) {
       localStorage.setItem(CACHED_EXAMPLES_STORAGE, JSON.stringify(cachedExamples));
+    } else {
+      localStorage.removeItem(CACHED_EXAMPLES_STORAGE);
     }
   }, [cachedExamples]);
   
@@ -161,7 +163,7 @@ function App() {
       setGroups((prev) =>
         prev.map((g) => renames.find(([oldName]) => oldName === g)?.[1] || g)
       );
-      showSnackbar('Group tags were converted into group names');
+      showSnackbar('Group tags were converted into example names');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -279,7 +281,7 @@ function App() {
   };
 
   const handleExportPL = () => {
-    exportPL(plans, llmKey, cachedExamples);
+    setNameDialog({ mode: 'export-pl' });
   };
 
   const handleEditPlan = (id) => {
@@ -344,7 +346,7 @@ function App() {
       const { [oldName]: moved, ...rest } = prev;
       return { ...rest, [newName]: moved };
     });
-    showSnackbar(`Group renamed to "${newName}"`);
+    showSnackbar(`Example renamed to "${newName}"`);
   };
 
   const handleCreateTestPage = (testName) => {
@@ -578,7 +580,7 @@ function App() {
         const modifiedPlan = newPlans.find(plan => Number(plan.id) === planId);
         console.log('Modified plan:', modifiedPlan);
         
-        showSnackbar('Plan removed from group');
+        showSnackbar('Plan removed from example');
         return newPlans;
       } else {
         // Otherwise, delete the plan completely (from all plans)
@@ -642,7 +644,7 @@ function App() {
 
   const groupNameTaken = (name) =>
     allGroups.some((g) => g !== nameDialog?.group && g === name)
-      ? 'A group with this name already exists'
+      ? 'An example with this name already exists'
       : null;
 
   const nameDialogConfigs = {
@@ -653,19 +655,30 @@ function App() {
       onSubmit: handleCreateTestPage,
     },
     'add-group': {
-      title: 'New Group',
-      label: 'Group name',
+      title: 'New Integrated Example',
+      label: 'Example name',
       submitLabel: 'Create',
       validate: groupNameTaken,
       onSubmit: handleAddGroup,
     },
     'rename-group': {
       title: `Rename ${displayGroupName(nameDialog?.group ?? '')}`,
-      label: 'Group name',
+      label: 'Example name',
       submitLabel: 'Rename',
       initialValue: nameDialog?.group ?? '',
       validate: groupNameTaken,
       onSubmit: (name) => handleRenameGroup(nameDialog.group, name),
+    },
+    'export-pl': {
+      title: 'Export for PrairieLearn',
+      label: 'Assessment name',
+      submitLabel: 'Export',
+      initialValue: 'assessment1',
+      validate: (name) =>
+        /^[a-zA-Z0-9_-]+$/.test(name)
+          ? null
+          : 'Use only letters, numbers, hyphens, and underscores',
+      onSubmit: (name) => exportPL(plans, llmKey, cachedExamples, name),
     },
   };
   const nameDialogConfig = nameDialog ? nameDialogConfigs[nameDialog.mode] : null;
@@ -694,18 +707,21 @@ function App() {
           alignItems: 'center',
           mb: 2
         }}>
-          <Typography variant="h5" component="h1" sx={{ fontWeight: 500 }}>
-            Purpose-First Tutorial Generator
-          </Typography>
-          <Box sx={{ 
-            display: 'grid',
-            gridTemplateColumns: 'repeat(5, auto)',
-            gap: 2
+          <Box>
+            <Typography variant="h5" component="h1">
+              Purpose-First Tutorial Generator
+            </Typography>
+          </Box>
+          <Box sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            gap: 1.5
           }}>
             {/* Data dropdown */}
             <Button
-              variant="contained"
-              color="primary"
+              variant="outlined"
               onClick={openDataMenu}
               endIcon={<ArrowDropDownIcon />}
               startIcon={<StorageIcon />}
@@ -741,7 +757,7 @@ function App() {
                 Export plans.json
               </MenuItem>
               <MenuItem onClick={() => {
-                handleExportPL(plans, llmKey, cachedExamples);
+                handleExportPL();
                 closeDataMenu();
               }} disabled={!plans.length}>
                 <DownloadIcon sx={{ mr: 1 }} />
@@ -751,8 +767,7 @@ function App() {
             
             {/* Edit dropdown */}
             <Button
-              variant="contained"
-              color="secondary"
+              variant="outlined"
               onClick={openEditMenu}
               endIcon={<ArrowDropDownIcon />}
               startIcon={<EditIcon />}
@@ -787,16 +802,7 @@ function App() {
               </MenuItem>
             </Menu>
             <Button
-              variant="contained"
-              color="success"
-              startIcon={<AddIcon />}
-              onClick={() => setNameDialog({ mode: 'add-test' })}
-            >
-              Add Test
-            </Button>
-            <Button
-              variant="contained"
-              color="info"
+              variant="outlined"
               startIcon={<PreviewIcon />}
               onClick={() => {
                 if (!llmKey) {
@@ -809,15 +815,21 @@ function App() {
             >
               See Outline
             </Button>
-            {/* <Button
-              variant="contained"
-              color="warning"
-              startIcon={<ViewListIcon />}
-              onClick={() => setShowAllPlansPage(true)}
-              disabled={!plans.length}
+            <Button
+              variant="outlined"
+              startIcon={<AddIcon />}
+              onClick={() => setNameDialog({ mode: 'add-test' })}
             >
-              All Plans
-            </Button> */}
+              Add Test
+            </Button>
+            <Button
+              variant="contained"
+              disableElevation
+              startIcon={<AddIcon />}
+              onClick={() => setAddPlanModalOpen(true)}
+            >
+              Add Plan
+            </Button>
           </Box>
         </Box>
       </Paper>
@@ -852,10 +864,10 @@ function App() {
           }}
         >
           <Typography variant="h6" sx={{ mb: 3 }}>
-            No groups available
+            No examples available
           </Typography>
           <Typography variant="body1" sx={{ mb: 4 }}>
-            Create a group to organize your plans
+            Create an integrated example to organize your plans
           </Typography>
           <Button
             variant="contained"
@@ -864,7 +876,7 @@ function App() {
             onClick={handleCreateGroup}
             size="large"
           >
-            Add Group
+            Add Example
           </Button>
         </Paper>
       )}
@@ -894,12 +906,34 @@ function App() {
                 <Tab
                   key={group}
                   label={
-                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                      <Box sx={{ px: 1.5, py: 0.5, borderRadius: 1, mr: 1 }}>
-                        {displayGroupName(group)}
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 0.75,
+                        // Rename/delete stay hidden until the tab is hovered
+                        // or selected, so labels read cleanly.
+                        '& .tab-hover-action': { opacity: 0, transition: 'opacity 0.15s' },
+                        '&:hover .tab-hover-action': { opacity: 1 },
+                        '.Mui-selected & .tab-hover-action': { opacity: 1 },
+                      }}
+                    >
+                      {displayGroupName(group)}
+                      <Box
+                        component="span"
+                        sx={{
+                          px: 0.75,
+                          borderRadius: '10px',
+                          bgcolor: 'action.selected',
+                          fontSize: '0.75rem',
+                          lineHeight: 1.8,
+                        }}
+                      >
+                        {groupedPlans[group]?.length || 0}
                       </Box>
-                      <Tooltip title="Rename group">
+                      <Tooltip title="Rename example">
                         <IconButton
+                          className="tab-hover-action"
                           size="small"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -911,15 +945,15 @@ function App() {
                         </IconButton>
                       </Tooltip>
                       {(!groupedPlans[group] || groupedPlans[group].length === 0) && (
-                        <Tooltip title="Delete empty group">
+                        <Tooltip title="Delete empty example">
                           <IconButton
+                            className="tab-hover-action"
                             size="small"
                             onClick={(e) => {
                               e.stopPropagation();
                               handleDeleteGroup(group);
                             }}
                             sx={{
-                              ml: 1,
                               width: 20,
                               height: 20,
                               '& svg': { fontSize: 16 }
@@ -945,10 +979,10 @@ function App() {
                 icon={<ViewListIcon />}
                 iconPosition="start"
                 label="All Plans"
-                sx={{ minHeight: 48, color: 'secondary.main' }}
+                sx={{ minHeight: 48 }}
               />
             </Tabs>
-            <Tooltip title="Add group">
+            <Tooltip title="Add example">
               <IconButton
                 color="primary"
                 onClick={handleCreateGroup}
@@ -984,13 +1018,13 @@ function App() {
                   size="small"
                   onClick={() => handleStartRenameGroup(group)}
                 >
-                  Rename Group
+                  Rename Example
                 </Button>
               </Box>
               {groupedPlans[group]?.length > 0 ? (
                 <>
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                    Drag cards between rows to reorder — or drop a card on another group's tab to add it there.
+                    Plan cards will be introduced in an integrated example in the order shown below. Drag cards to reorder, or drop a card on another example's tab to add it to that integrated example.
                   </Typography>
                   <PlanCards
                     plans={groupedPlans[group]}
@@ -1017,10 +1051,10 @@ function App() {
                   }}
                 >
                   <Typography variant="body1">
-                    This group is empty — drag plan cards here.
+                    This example is empty — drag plan cards here.
                   </Typography>
                   <Typography variant="caption">
-                    You can also drop a card from another group onto this group's tab above.
+                    You can also drop a card from another example onto this example's tab above.
                   </Typography>
                 </Box>
               )}
@@ -1108,12 +1142,32 @@ function App() {
                 ...prev,
                 [groupName]: { context, rstContent }
               }));
-              showSnackbar(`Example for Group ${groupName} generated successfully`);
+              showSnackbar(`Example for ${displayGroupName(groupName)} generated successfully`);
             }
           } catch (error) {
             console.error("Error generating example:", error);
-            showSnackbar(`Error generating example for Group ${groupName}`, 'error');
+            showSnackbar(`Error generating example for ${displayGroupName(groupName)}`, 'error');
           }
+        }}
+        onUpdateExample={async (groupName, groupPlans, newContext) => {
+          try {
+            const rstContent = await generateGroupRST(groupName, groupPlans, newContext);
+            setCachedExamples(prev => ({
+              ...prev,
+              [groupName]: { context: newContext, rstContent }
+            }));
+            showSnackbar(`Outline for ${displayGroupName(groupName)} updated`);
+          } catch (error) {
+            console.error("Error updating example:", error);
+            showSnackbar(`Error updating outline for ${displayGroupName(groupName)}`, 'error');
+          }
+        }}
+        onClearExample={(groupName) => {
+          setCachedExamples(prev => {
+            const { [groupName]: removed, ...rest } = prev;
+            return rest;
+          });
+          showSnackbar(`Cached outline for ${displayGroupName(groupName)} cleared`);
         }}
         onPreviewExample={(groupName) => {
           setPreviewGroup(groupName);
