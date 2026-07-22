@@ -92,6 +92,11 @@ export const deriveCorrectOrder = (blocks) =>
 
 export const getValidationErrors = (type, question = {}, { changeableAreas } = {}) => {
   const errors = [];
+
+  // "Other" is a placeholder: it deliberately has no content yet, so nothing
+  // about it can be required.
+  if (type === "Other") return errors;
+
   const stemLabel = {
     "True/False": "Statement",
     "Parsons Problem": "Instructions",

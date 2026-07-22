@@ -25,8 +25,10 @@ import { generateContextualExamples, generateContextualExample, generateGroupRST
 import { displayGroupName } from './utils/groupName';
 import TestPageModal from "./components/TestPageModal";
 import NameDialog from "./components/NameDialog";
+import DraftExportNotice from "./components/DraftExportNotice";
 import ViewListIcon from '@mui/icons-material/ViewList';
 import examplePlans from './data/plans-demo.json';
+import { DRAFT_MODE } from './config';
 
 const STORAGE_KEY = 'programming-plans-autosave';
 const LLM_KEY_STORAGE = 'llm-api-key';
@@ -376,30 +378,22 @@ function App() {
     setSelectedTest(newTest);
   };
 
+  // New plans belong to no integrated example: "Ungrouped" with no
+  // associations keeps them off every group tab (they live on the All Plans
+  // page until dragged onto one).
   const handleCreatePlan = (newPlan) => {
-    const targetGroup = newPlan.group?.trim() || "Ungrouped";
     const nextId = plans.reduce((maxId, plan) => {
       const numericId = Number(plan.id);
       return Number.isNaN(numericId) ? maxId : Math.max(maxId, numericId);
     }, -1) + 1;
 
-    const maxOrder = plans.reduce((max, plan) => {
-      const association = plan.groupAssociations?.find((assoc) => assoc.group === targetGroup);
-      return association && Number(association.order) > max ? Number(association.order) : max;
-    }, -1);
-
     const planToAdd = {
       ...newPlan,
       id: nextId,
       isTest: false,
-      group: targetGroup,
-      order: maxOrder + 1,
-      groupAssociations: [
-        {
-          group: targetGroup,
-          order: maxOrder + 1,
-        },
-      ],
+      group: "Ungrouped",
+      order: 0,
+      groupAssociations: [],
       code_template: newPlan.code_template || {
         lines: [],
         changeable_areas: {},
@@ -415,10 +409,12 @@ function App() {
     };
 
     setPlans((prev) => [...prev, planToAdd]);
-    setGroups((prev) => (prev.includes(targetGroup) ? prev : [...prev, targetGroup]));
-
-    const nextGroups = allGroups.includes(targetGroup) ? allGroups : [...allGroups, targetGroup];
-    setActiveGroup(nextGroups.indexOf(targetGroup));
+    // Straight into the plan editor, where the changeable areas are marked up.
+    // Behind it, show All Plans: an ungrouped plan has no card on a group tab,
+    // so that is where it is waiting once the editor closes.
+    setShowAllPlansPage(true);
+    setSelectedPlan(planToAdd);
+    showSnackbar('Plan created — drag its card onto an example tab to add it to one');
   };
 
   const handleDragOver = (event, group) => {
@@ -674,6 +670,7 @@ function App() {
       label: 'Assessment name',
       submitLabel: 'Export',
       initialValue: 'assessment1',
+      notice: DRAFT_MODE ? <DraftExportNotice plans={plans} /> : null,
       validate: (name) =>
         /^[a-zA-Z0-9_-]+$/.test(name)
           ? null
@@ -707,7 +704,7 @@ function App() {
           alignItems: 'center',
           mb: 2
         }}>
-          <Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             <Typography variant="h5" component="h1">
               Purpose-First Tutorial Generator
             </Typography>
@@ -1079,6 +1076,7 @@ function App() {
         submitLabel={nameDialogConfig?.submitLabel}
         initialValue={nameDialogConfig?.initialValue ?? ''}
         validate={nameDialogConfig?.validate}
+        notice={nameDialogConfig?.notice}
         onSubmit={nameDialogConfig?.onSubmit ?? (() => {})}
         onClose={() => setNameDialog(null)}
       />
@@ -1087,8 +1085,6 @@ function App() {
         open={addPlanModalOpen}
         onClose={() => setAddPlanModalOpen(false)}
         onSave={handleCreatePlan}
-        availableGroups={allGroups}
-        defaultGroup={allGroups[activeGroup] || allGroups[0] || "Ungrouped"}
       />
 
       {selectedTest && (

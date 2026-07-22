@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Backdrop, CircularProgress, Typography } from '@mui/material';
+import { DRAFT_MODE } from '../config';
 
 /**
  * PrairieLearn (PL) exporter.
@@ -111,6 +112,32 @@ const instructorTodoHtml = (bodyHtml) =>
   `<div>${bodyHtml}</div>\n` +
   '</div>\n';
 
+// What to look at before releasing each kind of drafted question. Used only
+// by the draft-mode review boxes.
+const DRAFT_REVIEW_HINTS = {
+  MCQ: 'confirm exactly one option is correct and that every distractor has feedback worth reading',
+  'True/False': 'confirm the statement is unambiguous and the feedback explains why',
+  'Fill in the Blank': 'check that the blanked area is the interesting one and that the accepted answer matches what students will type',
+  'Parsons Problem': 'check the block order compiles as written and that the distractors are plausible',
+  'Clickable Areas': 'check the selected areas are the ones students should find',
+  'Active Code': 'run the autograder in <code>tests/test.py</code> against your own solution',
+  'Open-Ended Code': 'decide how this is graded and adjust the points in the assessment zone',
+};
+
+// Draft mode: a review box on every generated question page, so nothing ships
+// unread. Questions carry their own panel, so the shared stylesheet comes
+// along with it.
+const draftReviewPanel = (question) => {
+  if (!DRAFT_MODE || isPlaceholder(question)) return '';
+  const hint = DRAFT_REVIEW_HINTS[question.type];
+  const body =
+    'This question was exported from a <strong>draft</strong> package and has not been ' +
+    'reviewed. Before releasing it to students, read it end to end' +
+    (hint ? ` and ${hint}` : '') +
+    '. Then delete this box.';
+  return `<pl-question-panel>\n${PFP_PAGE_STYLE}${instructorTodoHtml(body)}</pl-question-panel>\n\n`;
+};
+
 // Colors for changeable areas: prefer the plan's own palette, fall back to a
 // fixed pastel cycle so every area is always highlighted.
 const AREA_FALLBACK_COLORS = [
@@ -202,7 +229,12 @@ const SUPPORTED_QUESTION_TYPES = new Set([
   'Clickable Areas',
   'Active Code',
   'Open-Ended Code',
+  // Draft-mode placeholder. Exported regardless of the current DRAFT_MODE
+  // value so a draft plans.json keeps its outline slots.
+  'Other',
 ]);
+
+const isPlaceholder = (question) => question && question.type === 'Other';
 
 const makeUniqueQid = (baseQid, usedQids, fallback = 'item') => {
   const safeBase = baseQid || fallback;
@@ -458,6 +490,43 @@ const buildInstructorGuideHtml = (plans, assessmentId = DEFAULT_ASSESSMENT_ID) =
       '<li>Review question point values (<code>autoPoints</code>) in the assessment zones.</li>' +
       '</ul>'
   );
+
+  // Placeholders are exported whether or not draft mode is on, so list them
+  // either way; the "every page has a review box" note is draft-mode only.
+  const placeholders = [];
+  allPlans.forEach((plan) => {
+    (plan.questions || []).forEach((question, idx) => {
+      if (isPlaceholder(question)) {
+        placeholders.push({ plan, question, idx });
+      }
+    });
+  });
+
+  if (DRAFT_MODE || placeholders.length) {
+    let body = '';
+    if (DRAFT_MODE) {
+      body +=
+        'This package was exported in <strong>draft mode</strong>: every question page carries ' +
+        'its own orange review box. Work through them all, then delete each box.';
+    }
+    if (placeholders.length) {
+      body +=
+        `${body ? ' ' : ''}It also contains ${placeholders.length} <strong>placeholder ` +
+        `question${placeholders.length === 1 ? '' : 's'}</strong> with no content at all &mdash; ` +
+        'each one still needs to be written:' +
+        '<ul>' +
+        placeholders
+          .map(
+            ({ plan, question, idx }) =>
+              `<li>${escapeHtml(plan.plan_name || 'Untitled')} &mdash; placeholder ${idx + 1}` +
+              (question.stem ? `: ${escapeHtml(question.stem)}` : '') +
+              '</li>'
+          )
+          .join('') +
+        '</ul>';
+    }
+    html += instructorTodoHtml(body);
+  }
 
   let overview = '## Package contents\n\n';
   overview +=
@@ -961,6 +1030,25 @@ const buildOpenEndedCode = (question, title, topic, tags) => {
   return files;
 };
 
+// Placeholder ("Other") question: an empty PL question that holds the slot in
+// the outline. It has no pl-* answer elements — the instructor writes the real
+// question in place of the TODO box.
+const buildPlaceholder = (question, title, topic, tags) => {
+  const note = String((question && question.stem) || '').trim();
+  const body =
+    'This is a <strong>placeholder question</strong>: it reserves a spot in the outline and ' +
+    'has no content yet. Write the real question here &mdash; add the <code>pl-*</code> elements to ' +
+    '<code>question.html</code> (plus <code>server.py</code> and <code>tests/</code> if it needs ' +
+    'grading), update the title in <code>info.json</code>, and set its points in the assessment ' +
+    'zone (it is currently worth 1 manual point). Then delete this box.' +
+    (note ? `<p>Note from the author: ${escapeHtml(note)}</p>` : '');
+
+  return {
+    'info.json': buildInfo(title, topic, tags),
+    'question.html': pagePanel(mdBlock(`# ${title}`) + instructorTodoHtml(body)),
+  };
+};
+
 // ---------------------------------------------------------------------------
 // Assessment layout: one zone per plan group, questions listed in reading
 // order (integrated example, then each plan page followed by its questions).
@@ -1002,7 +1090,13 @@ export const buildAssessments = (plans, assessmentName = DEFAULT_ASSESSMENT_ID) 
       });
     }
 
-    const zoneQuestion = { id: `pfp/${assessmentId}/${entry.qid}`, autoPoints: 1 };
+    const id = `pfp/${assessmentId}/${entry.qid}`;
+    // Placeholders have nothing to auto-grade until the instructor fills them
+    // in, so they carry manual points only.
+    const zoneQuestion =
+      entry.kind === 'question' && isPlaceholder(entry.question)
+        ? { id, manualPoints: 1 }
+        : { id, autoPoints: 1 };
     // Open-ended code is auto-run but also left for instructor review.
     if (entry.kind === 'question' && entry.question.type === 'Open-Ended Code') {
       zoneQuestion.manualPoints = 1;
@@ -1051,9 +1145,14 @@ export const generatePL = (plans, cachedExamples = null, assessmentName = DEFAUL
           cachedExamples[group].context.changeable_areas_mapping) ||
         {};
 
-      const title = `${plan.plan_name} — ${question.type} ${idx + 1}`;
+      const title = isPlaceholder(question)
+        ? `${plan.plan_name} — Placeholder ${idx + 1}`
+        : `${plan.plan_name} — ${question.type} ${idx + 1}`;
       const topic = String(entry.group);
-      const tags = [slug(plan.plan_name), slug(question.type)].filter(Boolean);
+      const tags = [
+        slug(plan.plan_name),
+        isPlaceholder(question) ? 'placeholder' : slug(question.type),
+      ].filter(Boolean);
 
       switch (question.type) {
         case 'MCQ':
@@ -1077,8 +1176,15 @@ export const generatePL = (plans, cachedExamples = null, assessmentName = DEFAUL
         case 'Open-Ended Code':
           qFiles = buildOpenEndedCode(question, title, topic, tags);
           break;
+        case 'Other':
+          qFiles = buildPlaceholder(question, title, topic, tags);
+          break;
         default:
           qFiles = null;
+      }
+
+      if (qFiles && qFiles['question.html']) {
+        qFiles['question.html'] = draftReviewPanel(question) + qFiles['question.html'];
       }
     }
 

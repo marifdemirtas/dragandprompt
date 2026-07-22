@@ -246,8 +246,15 @@ const PlanQuestions = ({ planJson, questions = [], onUpdateQuestions, changeable
                       textOverflow: 'ellipsis',
                     }}
                   >
-                    {question.stem}
+                    {question.type === "Other" && !question.stem
+                      ? "Placeholder — the instructor writes this question in PrairieLearn"
+                      : question.stem}
                   </Typography>
+                  {question.type === "Other" && (
+                    <Typography variant="caption" color="warning.main">
+                      Exports as an empty question with an Instructor TODO box
+                    </Typography>
+                  )}
                   {question.type === "MCQ" && (
                     <Box sx={{
                       display: 'flex',

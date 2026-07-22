@@ -24,6 +24,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import QuestionEditor from "./questionEditor/QuestionEditor";
 import { QUESTION_TYPES, ALL_QUESTION_TYPES } from "./questionEditor/questionTypes";
+import { DRAFT_MODE } from "../config";
 
 const TestPageModal = ({ test, onSave, onClose, llmKey = "", onNotify }) => {
   const [editedTest, setEditedTest] = useState({ ...test });
@@ -188,15 +189,17 @@ Do not include backticks or code blocks in the response.`;
               }
               helperText="Provide context and explanation for this test/exercise page"
             />
-            <Button
-              variant="outlined"
-              startIcon={isGenerating ? <CircularProgress size={20} /> : <AutoFixHighIcon />}
-              onClick={handleSuggestPreamble}
-              disabled={isGenerating}
-              sx={{ mt: 2 }}
-            >
-              Suggest
-            </Button>
+            {!DRAFT_MODE && (
+              <Button
+                variant="outlined"
+                startIcon={isGenerating ? <CircularProgress size={20} /> : <AutoFixHighIcon />}
+                onClick={handleSuggestPreamble}
+                disabled={isGenerating}
+                sx={{ mt: 2 }}
+              >
+                Suggest
+              </Button>
+            )}
           </Box>
 
           <Accordion

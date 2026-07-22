@@ -14,6 +14,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import TipsAndUpdatesIcon from "@mui/icons-material/TipsAndUpdates";
 import { QUESTION_TYPES } from "./questionTypes";
 import useLlmSuggest from "./useLlmSuggest";
+import { DRAFT_MODE } from "../../config";
 import {
   getValidationErrors,
   getQuestionFieldSpec,
@@ -108,7 +109,9 @@ ${getQuestionFieldSpec(type)}
 Respond with a JSON object containing exactly those fields, inside a \`\`\`json code block, and nothing else.`;
   };
 
-  const canSuggest = Boolean(planContext) || Boolean(contextDescription?.trim());
+  // Draft mode keeps the package hand-written: no LLM suggestions offered.
+  const canSuggest =
+    !DRAFT_MODE && (Boolean(planContext) || Boolean(contextDescription?.trim()));
 
   const handleSuggest = async () => {
     if (!canSuggest) {

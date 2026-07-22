@@ -10,6 +10,7 @@ import {
   Box,
   Typography,
 } from "@mui/material";
+import { Editor } from "@monaco-editor/react";
 
 const EMPTY_TEMPLATE = {
   lines: [],
@@ -24,10 +25,11 @@ const EMPTY_METADATA = {
   instruction: "",
 };
 
-const AddPlanModal = ({ open, onClose, onSave, availableGroups = [], defaultGroup = "Ungrouped" }) => {
+// New plans are created outside every integrated example; they are added to
+// one later by dragging the card onto an example tab (or from All Plans).
+const AddPlanModal = ({ open, onClose, onSave }) => {
   const [planName, setPlanName] = useState("");
   const [goal, setGoal] = useState("");
-  const [group, setGroup] = useState(defaultGroup);
   const [description, setDescription] = useState("");
   const [usage, setUsage] = useState("");
   const [instruction, setInstruction] = useState("");
@@ -38,17 +40,15 @@ const AddPlanModal = ({ open, onClose, onSave, availableGroups = [], defaultGrou
 
     setPlanName("");
     setGoal("");
-    setGroup(defaultGroup);
     setDescription("");
     setUsage("");
     setInstruction("");
     setCodeTemplate("");
-  }, [open, defaultGroup]);
+  }, [open]);
 
   const handleSave = () => {
     const trimmedName = planName.trim();
     const trimmedGoal = goal.trim();
-    const trimmedGroup = group.trim() || "Ungrouped";
 
     if (!trimmedName || !trimmedGoal) {
       return;
@@ -57,7 +57,6 @@ const AddPlanModal = ({ open, onClose, onSave, availableGroups = [], defaultGrou
     onSave({
       plan_name: trimmedName,
       goal: trimmedGoal,
-      group: trimmedGroup,
       isTest: false,
       plan_metadata: {
         ...EMPTY_METADATA,
@@ -81,26 +80,19 @@ const AddPlanModal = ({ open, onClose, onSave, availableGroups = [], defaultGrou
       <DialogTitle>Add New Plan</DialogTitle>
       <DialogContent dividers>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Create a new programming plan and start with a goal, group, and optional starter template.
+          Create a new programming plan with a goal and an optional starter template.
+          The plan starts out on its own — drag its card onto an example tab when you
+          want it in an integrated example.
         </Typography>
 
         <Grid container spacing={2} sx={{ mt: 0.5 }}>
-          <Grid item xs={12} md={6}>
+          <Grid item xs={12}>
             <TextField
               label="Plan Name"
               fullWidth
               required
               value={planName}
               onChange={(event) => setPlanName(event.target.value)}
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <TextField
-              label="Example"
-              fullWidth
-              value={group}
-              onChange={(event) => setGroup(event.target.value)}
-              helperText={availableGroups.length ? `Existing examples: ${availableGroups.join(", ")}` : "Naming a new example here will create it automatically."}
             />
           </Grid>
           <Grid item xs={12}>
@@ -145,15 +137,26 @@ const AddPlanModal = ({ open, onClose, onSave, availableGroups = [], defaultGrou
             />
           </Grid>
           <Grid item xs={12}>
-            <TextField
-              label="Starter Code Template"
-              fullWidth
-              multiline
-              minRows={8}
-              value={codeTemplate}
-              onChange={(event) => setCodeTemplate(event.target.value)}
-              placeholder="Enter one line per row"
-            />
+            <Typography variant="subtitle2" gutterBottom>
+              Starter Code Template
+            </Typography>
+            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
+              <Editor
+                height="260px"
+                defaultLanguage="python"
+                value={codeTemplate}
+                onChange={(code) => setCodeTemplate(code ?? "")}
+                options={{
+                  minimap: { enabled: false },
+                  scrollBeyondLastLine: false,
+                  fontSize: 14,
+                }}
+              />
+            </Box>
+            <Typography variant="caption" color="text.secondary">
+              Optional. You can mark the changeable areas after creating the plan —
+              the plan editor opens next.
+            </Typography>
           </Grid>
         </Grid>
       </DialogContent>

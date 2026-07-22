@@ -428,3 +428,93 @@ describe('PrairieLearn Converter (generatePL)', () => {
     expect(info.title).toBe('Instructor Guide');
   });
 });
+
+// Draft mode is a build-time flag read at module load, so the module is
+// re-required with the config mocked.
+describe('draft mode', () => {
+  let draft;
+
+  const placeholderPlan = {
+    id: 20,
+    plan_name: 'Filter Rows',
+    group: '4',
+    code_template: { lines: [], changeable_areas: {} },
+    questions: [
+      { type: 'MCQ', stem: 'Which clause filters rows?', correct: 'WHERE', distractors: ['ORDER BY'] },
+      { type: 'Other', stem: 'A Parsons problem rebuilding the WHERE clause' },
+    ],
+  };
+
+  beforeAll(() => {
+    jest.resetModules();
+    jest.doMock('../config', () => ({ DRAFT_MODE: true }));
+    draft = require('./plConverter');
+  });
+
+  afterAll(() => {
+    jest.dontMock('../config');
+    jest.resetModules();
+  });
+
+  test('every generated question page carries a review box', () => {
+    const files = draft.generatePL([placeholderPlan]);
+    const html = files[`${Q}/filter_rows_q1/question.html`];
+
+    expect(html).toContain('class="pfp-instructor-todo"');
+    expect(html).toContain('has not been reviewed');
+    // Type-specific hint, and the question itself is still there.
+    expect(html).toContain('exactly one option is correct');
+    expect(html).toContain('<pl-multiple-choice');
+  });
+
+  test('placeholder questions export as an empty question with only a TODO box', () => {
+    const files = draft.generatePL([placeholderPlan]);
+    const base = `${Q}/filter_rows_q2`;
+    const html = files[`${base}/question.html`];
+
+    expect(html).toContain('placeholder question');
+    expect(html).toContain('A Parsons problem rebuilding the WHERE clause');
+    expect(html).not.toContain('<pl-multiple-choice');
+    // No duplicated review box on top of the placeholder's own TODO.
+    expect(html.match(/class="pfp-instructor-todo"/g)).toHaveLength(1);
+    expect(Object.keys(files).filter((p) => p.startsWith(`${base}/`)).sort()).toEqual([
+      `${base}/info.json`,
+      `${base}/question.html`,
+    ]);
+    expect(JSON.parse(files[`${base}/info.json`]).title).toBe('Filter Rows — Placeholder 2');
+  });
+
+  test('placeholders hold their slot in the assessment with manual points only', () => {
+    const [{ zones }] = draft.buildAssessments([placeholderPlan]);
+    const questions = zones[0].questions;
+
+    expect(questions.map((q) => q.id)).toContain('pfp/assessment1/filter_rows_q2');
+    const placeholder = questions.find((q) => q.id === 'pfp/assessment1/filter_rows_q2');
+    expect(placeholder).toEqual({ id: 'pfp/assessment1/filter_rows_q2', manualPoints: 1 });
+  });
+
+  test('the instructor guide lists the placeholders', () => {
+    const html = draft.generatePL([placeholderPlan])[`${Q}/instructor_guide/question.html`];
+
+    expect(html).toContain('draft mode');
+    expect(html).toContain('1 <strong>placeholder question</strong>');
+    expect(html).toContain('Filter Rows &mdash; placeholder 2');
+  });
+});
+
+describe('placeholders outside draft mode', () => {
+  test('are still exported so the outline keeps its slots', () => {
+    const plan = {
+      id: 21,
+      plan_name: 'Sort Rows',
+      group: '5',
+      code_template: { lines: [], changeable_areas: {} },
+      questions: [{ type: 'Other', stem: 'Something about ORDER BY' }],
+    };
+    const html = generatePL([plan])[`${Q}/sort_rows_q1/question.html`];
+
+    expect(html).toContain('placeholder question');
+    // No draft review box, since draft mode is off.
+    expect(html).not.toContain('has not been reviewed');
+  });
+});

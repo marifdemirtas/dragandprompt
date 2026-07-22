@@ -9,7 +9,8 @@ import {
 } from "@mui/material";
 
 // Generic single-field name prompt used for creating test pages and
-// creating/renaming groups. `validate` returns an error message or null.
+// creating/renaming groups. `validate` returns an error message or null;
+// `notice` is optional content shown above the field.
 const NameDialog = ({
   open,
   title,
@@ -17,6 +18,7 @@ const NameDialog = ({
   submitLabel = "Create",
   initialValue = "",
   validate,
+  notice = null,
   onSubmit,
   onClose,
 }) => {
@@ -36,9 +38,10 @@ const NameDialog = ({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth={notice ? "sm" : "xs"}>
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
+        {notice}
         <TextField
           autoFocus
           margin="dense"
